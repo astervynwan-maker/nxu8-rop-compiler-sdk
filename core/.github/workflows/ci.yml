@@ -18,18 +18,10 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Run Dynamic Signature Scanner Unit Test
-        run: python core/signature_scanner.py
-      - name: Run Dynamic Signature Scanner Unit Test
-        run: python core/signature_scanner.py
-
-      - name: Run IR Specification Unit Test
-        run: python core/ir_spec.py
-
-      - name: Run Grouped Statistics Engine Unit Test
-        run: python apps/grouped_stats.py
-      - name: Run ROP Backend Unit Test
-        run: python codegen/rop_backend.py
-
-      - name: Run Keystroke Serializer Unit Test
-        run: python codegen/keystroke_serializer.py
+      - name: Run Core & Apps & Codegen Tests
+        run: |
+          python core/signature_scanner.py
+          python core/ir_spec.py
+          python apps/grouped_stats.py
+          python codegen/rop_backend.py
+          python codegen/keystroke_serializer.py
