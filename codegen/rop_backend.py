@@ -1,15 +1,27 @@
 import struct
 
+class BadByteError(Exception):
+    """Ngoại lệ phát sinh khi chuỗi ROP chứa các byte cấm (như 0x00 Null-byte)."""
+    pass
+
 class MultiTargetROPBackend:
     """
     Bộ sinh mã đích (ROP Backend) chuyển đổi lệnh trung gian (IR)
-    thành chuỗi byte thực thi trên kiến trúc nX-U8 (580VN X) và nX-U16 (880BTG).
+    thành chuỗi byte thực thi trên kiến trúc nX-U8 (580VN X) và nX-U16 (880BTG),
+    tích hợp bộ kiểm tra byte cấm (Null-byte Validator) cho phần cứng thật.
     """
 
-    def __init__(self, target_arch: str, address_map: dict[str, int]):
+    def __init__(
+        self,
+        target_arch: str,
+        address_map: dict[str, int],
+        bad_bytes: set[int] | None = None,
+    ):
         self.target_arch = target_arch
         self.ptr_size = 2 if target_arch == "nX-U8" else 4
         self.address_map = address_map
+        # Mặc định cấm byte 0x00 (Null-byte kết thúc chuỗi)
+        self.bad_bytes = bad_bytes if bad_bytes is not None else {0x00}
         
         self.ram_cursor = 0xD100
         self.symbol_table: dict[str, int] = {}
@@ -28,7 +40,28 @@ class MultiTargetROPBackend:
     def emit_immediate(self, value: int) -> None:
         self.payload.extend(struct.pack("<H", value))
 
-    def compile_instructions(self, ir_list: list[tuple]) -> bytearray:
+    def validate_payload(self, strict: bool = True) -> list[tuple[int, int]]:
+        """
+        Rà soát toàn bộ chuỗi ROP để phát hiện các byte cấm (0x00).
+        Trả về danh sách các cặp (vị_trí_offset, giá_trị_byte) vi phạm.
+        """
+        violations = [
+            (idx, byte_val)
+            for idx, byte_val in enumerate(self.payload)
+            if byte_val in self.bad_bytes
+        ]
+        if violations and strict:
+            details = ", ".join(
+                f"offset {hex(idx)} (0x{val:02X})" for idx, val in violations
+            )
+            raise BadByteError(
+                f"Phát hiện {len(violations)} byte cấm trong ROP Payload tại: {details}"
+            )
+        return violations
+
+    def compile_instructions(
+        self, ir_list: list[tuple], validate: bool = True
+    ) -> bytearray:
         for instr in ir_list:
             opcode = instr[0]
 
@@ -54,6 +87,9 @@ class MultiTargetROPBackend:
                 func_name = instr[1]
                 self.emit_pointer(self.address_map[func_name])
 
+        if validate:
+            self.validate_payload(strict=True)
+
         return self.payload
 
 if __name__ == "__main__":
@@ -63,12 +99,20 @@ if __name__ == "__main__":
         "STORE_ER0_ER2": 0x24A2,
         "FLOAT_DIV": 0x4350
     }
-    sample_ir = [
+    # Dùng giá trị 0x0128 (không chứa byte 0x00) thay cho 40 (0x0028) để vượt qua kiểm tra
+    clean_ir = [
         ("ALLOC", "co_mau_N", 8),
-        ("STORE_IMM", "co_mau_N", 40),
+        ("STORE_IMM", "co_mau_N", 0x0128),
         ("CALL_MATH", "FLOAT_DIV"),
         ("STORE_ACC", "ket_qua")
     ]
     backend = MultiTargetROPBackend("nX-U8", mock_580_map)
-    rop_bytes = backend.compile_instructions(sample_ir)
-    print(f"Chuỗi ROP Hex ({len(rop_bytes)} bytes): {rop_bytes.hex(' ').upper()}")
+    rop_bytes = backend.compile_instructions(clean_ir, validate=True)
+    print(f"[OK] Chuỗi ROP sạch (không chứa Null-byte): {rop_bytes.hex(' ').upper()}")
+
+    # Kiểm thử trường hợp phát hiện lỗi byte cấm 0x00
+    dirty_backend = MultiTargetROPBackend("nX-U8", mock_580_map)
+    try:
+        dirty_backend.compile_instructions([("STORE_IMM", "x", 40)], validate=True)
+    except BadByteError as e:
+        print(f"[TEST PASSED] Bộ kiểm tra đã chặn thành công: {e}")
