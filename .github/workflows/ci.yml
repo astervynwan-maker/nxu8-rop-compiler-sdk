@@ -25,3 +25,5 @@ jobs:
           python apps/grouped_stats.py
           python codegen/rop_backend.py
           python codegen/keystroke_serializer.py
+          PYTHONPATH=. python frontend/formula_compiler.py
+          PYTHONPATH=. python build.py
