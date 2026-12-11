@@ -63,7 +63,7 @@ def run_complete_sdk():
             "STORE_ER0_ER2": 0x24A2,
             "FLOAT_ADD": 0x4210,
             "FLOAT_SUB": 0x4260,
-            "FLOAT_MUL": 0x4300,
+            "FLOAT_MUL": 0x4312,
             "FLOAT_DIV": 0x4350,
         }
         backend = MultiTargetROPBackend("nX-U8", addr_map)
