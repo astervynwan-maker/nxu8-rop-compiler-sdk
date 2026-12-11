@@ -26,6 +26,16 @@ The SDK follows a decoupled 3-tier compiler architecture inspired by LLVM, combi
 2. **Intermediate Representation (`core/ir_spec.py`)**: A hardware-agnostic instruction set supporting memory allocation, array indexing, floating-point arithmetic, and conditional branching.
 3. **Grouped Statistics Engine (`apps/grouped_stats.py`)**: An applied mathematical module calculating mean, mode, median, quartiles (Q1, Q2, Q3), and variance for grouped frequency distributions in O(k) time complexity.
 
+## Quick Start
+
+Run the end-to-end compilation and grouped statistics pipeline with zero external dependencies:
+
+```bash
+git clone https://github.com
+cd nxu8-rop-compiler-sdk
+python build.py
+```
+
 ## Roadmap
 
 - [x] **Phase 1:** System architecture design & Dynamic Signature Scanner implementation.
