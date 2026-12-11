@@ -8,20 +8,26 @@ from codegen.keystroke_serializer import CasioKeystrokeSerializer
 from codegen.rom_patcher import CasioROMPatcher
 
 def compile_ir_to_rop(ir_program, backend: MultiTargetROPBackend) -> bytearray:
-    """Cầu nối chuyển đổi trực tiếp cây lệnh IR từ Frontend sang chuỗi ROP Backend."""
+    """Ánh xạ chính xác từng phép toán IR sang hàm toán học tương ứng của ROM."""
+    math_api_map = {
+        Opcode.FADD: "FLOAT_ADD",
+        Opcode.FSUB: "FLOAT_SUB",
+        Opcode.FMUL: "FLOAT_MUL",
+        Opcode.FDIV: "FLOAT_DIV",
+    }
     rop_tasks = []
     for instr in ir_program.instructions:
         if instr.opcode == Opcode.ALLOC:
             rop_tasks.append(("ALLOC", instr.operands[0], instr.operands[1]))
-        elif instr.opcode in (Opcode.FADD, Opcode.FSUB, Opcode.FMUL, Opcode.FDIV):
-            rop_tasks.append(("CALL_MATH", "FLOAT_DIV"))
+        elif instr.opcode in math_api_map:
+            rop_tasks.append(("CALL_MATH", math_api_map[instr.opcode]))
         elif instr.opcode == Opcode.STORE:
-            rop_tasks.append(("STORE_IMM", instr.operands[0], 1))
+            rop_tasks.append(("STORE_ACC", instr.operands[0]))
     return backend.compile_instructions(rop_tasks)
 
 def run_complete_sdk():
     print("=================================================================")
-    print("   CASIO nX-U8/U16 COMPILER & FIRMWARE EXTENSION SDK (v1.0)      ")
+    print("   CASIO nX-U8/U16 COMPILER & FIRMWARE EXTENSION SDK (v1.1)      ")
     print("=================================================================")
 
     # 1. FRONTEND: Dịch công thức tính Tứ phân vị ghép nhóm sang mã trung gian IR
@@ -51,7 +57,15 @@ def run_complete_sdk():
         print(f"[3/6] Grouped Stats -> N={stats.n}, Mean={stats.mean():.2f}, Median={stats.quartile(2):.2f}, Mode={stats.mode():.2f}")
 
         # 4. BACKEND: Biên dịch trực tiếp chuỗi IR từ bước 1 thành Payload ROP
-        addr_map = {"POP_ER0": 0x1234, "POP_ER2": 0x1568, "STORE_ER0_ER2": 0x24A2, "FLOAT_DIV": 0x4350}
+        addr_map = {
+            "POP_ER0": 0x1234,
+            "POP_ER2": 0x1568,
+            "STORE_ER0_ER2": 0x24A2,
+            "FLOAT_ADD": 0x4210,
+            "FLOAT_SUB": 0x4260,
+            "FLOAT_MUL": 0x4300,
+            "FLOAT_DIV": 0x4350,
+        }
         backend = MultiTargetROPBackend("nX-U8", addr_map)
         rop_payload = compile_ir_to_rop(ir_prog, backend)
         print(f"[4/6] ROP Backend -> Biên dịch IR thành công ({len(rop_payload)} bytes): {rop_payload.hex(' ').upper()}")
