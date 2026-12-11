@@ -20,3 +20,11 @@ jobs:
 
       - name: Run Dynamic Signature Scanner Unit Test
         run: python core/signature_scanner.py
+      - name: Run Dynamic Signature Scanner Unit Test
+        run: python core/signature_scanner.py
+
+      - name: Run IR Specification Unit Test
+        run: python core/ir_spec.py
+
+      - name: Run Grouped Statistics Engine Unit Test
+        run: python apps/grouped_stats.py
