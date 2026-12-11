@@ -29,6 +29,6 @@ The SDK follows a decoupled 3-tier compiler architecture inspired by LLVM, combi
 ## Roadmap
 
 - [x] **Phase 1:** System architecture design & Dynamic Signature Scanner implementation.
-- [ ] **Phase 2:** 18-opcode Intermediate Representation (IR) specification & virtual stack allocator.
-- [ ] **Phase 3:** Grouped Statistics algorithm implementation & unit testing.
-- [ ] **Phase 4:** Keystroke serializer for physical hardware & ROM patcher for emulator integration.
+- [x] **Phase 2:** 18-opcode Intermediate Representation (IR) specification & virtual stack allocator.
+- [x] **Phase 3:** Grouped Statistics algorithm implementation & unit testing.
+- [x] **Phase 4:** Keystroke serializer for physical hardware & ROM patcher for emulator integration.
