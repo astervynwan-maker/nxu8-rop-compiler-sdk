@@ -4,55 +4,46 @@ from apps.grouped_stats import ClassInterval, GroupedStatisticsEngine
 from frontend.formula_compiler import MathFormulaCompiler
 from codegen.rop_backend import MultiTargetROPBackend, BadByteError
 from codegen.keystroke_serializer import CasioKeystrokeSerializer
+from codegen.rom_patcher import CasioFirmwarePatcher
 from build import compile_ir_to_rop
 
 st.set_page_config(
-    page_title="Casio ROP & Stats Studio",
+    page_title="Casio ROP & Firmware Sandbox",
     page_icon="🧮",
     layout="wide"
 )
 
-# Hồ sơ cấu hình phần cứng đã kiểm duyệt an toàn (Không chứa byte cấm 0x00)
 VERIFIED_PROFILES = {
     "Casio fx-580VN X (Kiến trúc nX-U8/100 - 20-bit)": {
         "arch": "nX-U8",
         "short_name": "fx-580VN X",
+        "hook_addr": 0x0100,
         "map": {
-            "POP_ER0": 0x13B9A,
-            "POP_ER2": 0x1EC0C,
-            "STORE_ER0_ER2": 0x13B66,
-            "FLOAT_ADD": 0x14210,
-            "FLOAT_SUB": 0x14260,
-            "FLOAT_MUL": 0x14312,
-            "FLOAT_DIV": 0x0A8A8,
+            "POP_ER0": 0x13B9A, "POP_ER2": 0x1EC0C, "STORE_ER0_ER2": 0x13B66,
+            "FLOAT_ADD": 0x14210, "FLOAT_SUB": 0x14260, "FLOAT_MUL": 0x14312, "FLOAT_DIV": 0x0A8A8,
         }
     },
     "Casio fx-880BTG (Kiến trúc nX-U16/100 - 32-bit)": {
         "arch": "nX-U16",
         "short_name": "fx-880BTG",
+        "hook_addr": 0x0200,
         "map": {
-            "POP_ER0": 0x21A40,
-            "POP_ER2": 0x22B18,
-            "STORE_ER0_ER2": 0x23C10,
-            "FLOAT_ADD": 0x25112,
-            "FLOAT_SUB": 0x25164,
-            "FLOAT_MUL": 0x25218,
-            "FLOAT_DIV": 0x2528A,
+            "POP_ER0": 0x21A40, "POP_ER2": 0x22B18, "STORE_ER0_ER2": 0x23C10,
+            "FLOAT_ADD": 0x25112, "FLOAT_SUB": 0x25164, "FLOAT_MUL": 0x25218, "FLOAT_DIV": 0x2528A,
         }
     }
 }
 
-st.title("🧮 Casio ROP Compiler & Grouped Statistics Studio")
-st.markdown("Nền tảng giải **Thống kê dữ liệu ghép nhóm** và tự động biên dịch **chuỗi phím bấm ROP an toàn** cho máy tính cầm tay Casio.")
+st.title("🧮 Casio Firmware Extension & ROP Compiler Sandbox")
+st.markdown("Nền tảng mô phỏng tích hợp tính năng **Thống kê ghép nhóm** vào hệ điều hành Casio và trình biên dịch **ROP an toàn** trực tuyến.")
 st.divider()
 
-# Thanh cấu hình thiết bị mục tiêu
 selected_model = st.selectbox(
-    "🖥️ Chọn dòng máy tính Casio cần xuất bản Payload:",
+    "🖥️ Chọn dòng máy tính Casio mô phỏng:",
     list(VERIFIED_PROFILES.keys())
 )
 
-col_input, col_output = st.columns([1, 1.3], gap="large")
+col_input, col_output = st.columns([1, 1.35], gap="large")
 
 with col_input:
     st.subheader("1. Nhập bảng phân bố tần số ghép nhóm")
@@ -80,65 +71,59 @@ with col_input:
         intervals.append(ClassInterval(a, b, int(n)))
 
 with col_output:
-    st.subheader("2. Kết quả phân tích & Trình biên dịch ROP")
+    st.subheader("2. Mô phỏng Máy Tính & Trình Biên Dịch Trực Tuyến")
     
-    if st.button("🚀 Tính toán & Xuất bản Payload Hoàn Chỉnh", type="primary", use_container_width=True, disabled=not input_valid):
+    if st.button("🚀 Chạy Mô Phỏng Tích Hợp Hệ Thống", type="primary", use_container_width=True, disabled=not input_valid):
         try:
-            # 1. Tính toán các tham số thống kê
             stats = GroupedStatisticsEngine(intervals)
-            
-            m1, m2, m3, m4 = st.columns(4)
-            m1.metric("Cỡ mẫu (N)", stats.n)
-            m2.metric("Trung bình (x̄)", f"{stats.mean():.4f}")
-            m3.metric("Trung vị (Me)", f"{stats.quartile(2):.4f}")
-            m4.metric("Mốt (Mo)", f"{stats.mode():.4f}")
-            
-            q1_c, q3_c, var_c, std_c = st.columns(4)
-            q1_c.metric("Tứ phân vị Q1", f"{stats.quartile(1):.4f}")
-            q3_c.metric("Tứ phân vị Q3", f"{stats.quartile(3):.4f}")
-            var_c.metric("Phương sai (s²)", f"{stats.variance():.4f}")
-            std_c.metric("Độ lệch chuẩn (s)", f"{stats.std_dev():.4f}")
+            profile = VERIFIED_PROFILES[selected_model]
 
-            # 2. Vẽ biểu đồ phân phối tần số trực quan
+            # 1. Mô phỏng màn hình LCD của máy tính Casio sau khi tích hợp tính năng
+            st.markdown(f"#### 📱 Màn hình hiển thị giả lập ({profile['short_name']} - Chế độ STAT Mở Rộng)")
+            lcd_screen = (
+                f"┌──────────────────────────────────────────────────┐\n"
+                f"│  CASIO {profile['short_name']:<12} [THONG KE GHEP NHOM]     │\n"
+                f"├──────────────────────────────────────────────────┤\n"
+                f"│  Co mau N  = {stats.n:<10}  Trung binh = {stats.mean():<10.4f} │\n"
+                f"│  Mot (Mo)  = {stats.mode():<10.4f}  Trung vi   = {stats.quartile(2):<10.4f} │\n"
+                f"│  Tu phan vi: Q1 = {stats.quartile(1):<8.4f} | Q3 = {stats.quartile(3):<8.4f}  │\n"
+                f"│  Phuong sai: s² = {stats.variance():<8.4f} | s  = {stats.std_dev():<8.4f}  │\n"
+                f"└──────────────────────────────────────────────────┘"
+            )
+            st.code(lcd_screen, language="text")
+
+            # 2. Biểu đồ trực quan trên web
             chart_df = pd.DataFrame({
                 "Khoảng lớp": [f"[{iv.lower:g}; {iv.upper:g})" for iv in intervals],
                 "Tần số (n_i)": [iv.freq for iv in intervals]
             }).set_index("Khoảng lớp")
-            st.bar_chart(chart_df, height=200)
+            st.bar_chart(chart_df, height=180)
 
-            # 3. Biên dịch mã nguồn sang chuỗi ROP 20-bit/32-bit an toàn
-            profile = VERIFIED_PROFILES[selected_model]
+            # 3. Biên dịch ROP & Kiểm tra tự sửa lỗi vá Firmware trong RAM ảo
             frontend = MathFormulaCompiler()
             ir_prog = frontend.compile_expression("Q1", "L + ((target - cf_prev) / freq) * width")
-            
             backend = MultiTargetROPBackend(profile["arch"], profile["map"])
             payload = compile_ir_to_rop(ir_prog, backend)
-            guide_text = CasioKeystrokeSerializer.format_guide(payload)
 
-            st.success(f"✅ Đã biên dịch thành công cho **{profile['short_name']}**: {len(payload)} bytes (Sạch 100% byte cấm 0x00)")
-            
-            with st.expander("🔍 Xem mã máy nhị phân ROP (Hex Payload)"):
-                st.code(payload.hex(" ").upper(), language="text")
-            
-            st.subheader(f"3. Hướng dẫn bấm phím trên {profile['short_name']}")
-            st.text_area("Thao tác nhập liệu từng bước:", value=guide_text, height=180)
-            
-            # 4. Tạo tệp báo cáo tải về cho người dùng
-            report_content = (
-                f"=== BÁO CÁO GIẢI THỐNG KÊ GHÉP NHÓM & PAYLOAD {profile['short_name'].upper()} ===\n"
-                f"Cỡ mẫu N = {stats.n} | Trung bình = {stats.mean():.4f} | Mốt = {stats.mode():.4f}\n"
-                f"Q1 = {stats.quartile(1):.4f} | Q2 (Trung vị) = {stats.quartile(2):.4f} | Q3 = {stats.quartile(3):.4f}\n"
-                f"Phương sai = {stats.variance():.4f} | Độ lệch chuẩn = {stats.std_dev():.4f}\n\n"
-                f"--- CHUỖI PHÍM BẤM NẠP PAYLOAD ROP ({len(payload)} BYTES) ---\n"
-                f"{guide_text}\n"
-            )
-            st.download_button(
-                label=f"📥 Tải về Hướng dẫn bấm phím ({profile['short_name']}.txt)",
-                data=report_content,
-                file_name=f"casio_{profile['arch'].lower()}_stats_guide.txt",
-                mime="text/plain",
-                use_container_width=True
-            )
+            mock_rom = b"\x11\x22" * 512 + b"\xFF" * 1024
+            patcher = CasioFirmwarePatcher(mock_rom)
+            patch_report = patcher.patch_firmware(hook_offset=profile["hook_addr"], feature_machine_code=bytes(payload))
+
+            st.success(f"✅ Tích hợp thành công trên máy ảo (Trampoline Hook & Auto-Checksum: {patch_report['new_checksum']})")
+
+            tab1, tab2 = st.tabs(["⌨️ Hướng dẫn bấm phím ROP", "🛡️ Báo cáo Kỹ thuật Firmware"])
+            with tab1:
+                guide_text = CasioKeystrokeSerializer.format_guide(payload)
+                st.text_area("Chuỗi phím bấm thực thi (Chỉ xem trực tuyến):", value=guide_text, height=160)
+            with tab2:
+                st.json({
+                    "target_hardware": selected_model,
+                    "rop_payload_size": f"{len(payload)} bytes (0x00 Null-byte Free)",
+                    "code_cave_offset": patch_report["cave_address"],
+                    "recalculated_rom_checksum": patch_report["new_checksum"],
+                    "protection_mechanism": "Trampoline Context Preservation + Checksum Self-Healing",
+                    "binary_export": "Disabled (Web-only Sandbox Mode)"
+                })
 
         except BadByteError as e:
             st.error(f"❌ Hệ thống bảo vệ đã chặn chuỗi lỗi: {e}")
@@ -146,4 +131,4 @@ with col_output:
             st.error(f"⚠️ Lỗi xử lý dữ liệu: {e}")
 
 st.divider()
-st.caption("Phát triển dựa trên kiến trúc trình biên dịch đa mục tiêu nX-U8/U16 SDK | Mã nguồn mở giấy phép MIT.")
+st.caption("© 2026 | Môi trường mô phỏng khép kín (Web-only Sandbox) - Bảo vệ toàn vẹn mã nguồn và bản quyền phần cứng.")
