@@ -23,7 +23,7 @@ class MultiTargetROPBackend:
         # Mặc định cấm byte 0x00 (Null-byte kết thúc chuỗi)
         self.bad_bytes = bad_bytes if bad_bytes is not None else {0x00}
         
-        self.ram_cursor = 0xD100
+        self.ram_cursor = 0xD104
         self.symbol_table: dict[str, int] = {}
         self.payload = bytearray()
 
