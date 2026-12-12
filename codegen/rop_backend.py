@@ -27,8 +27,11 @@ class MultiTargetROPBackend:
         self.symbol_table: dict[str, int] = {}
         self.payload = bytearray()
 
-    def allocate_ram(self, var_name: str, size_bytes: int = 8) -> int:
+        def allocate_ram(self, var_name: str, size_bytes: int = 8) -> int:
         if var_name not in self.symbol_table:
+            # Tự động bỏ qua địa chỉ RAM nếu byte thấp hoặc byte cao bằng 0x00
+            while (self.ram_cursor & 0xFF) == 0x00 or ((self.ram_cursor >> 8) & 0xFF) == 0x00:
+                self.ram_cursor += 1
             self.symbol_table[var_name] = self.ram_cursor
             self.ram_cursor += size_bytes
         return self.symbol_table[var_name]
