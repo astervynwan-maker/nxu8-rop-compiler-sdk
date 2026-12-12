@@ -61,6 +61,10 @@ class CasioFirmwarePatcher:
             "patched_rom": bytes(self.rom)
         }
 
+        def inject_routine(self, machine_code: bytes, hook_offset: int) -> int:
+        res = self.patch_firmware(hook_offset=hook_offset, feature_machine_code=machine_code)
+        return int(res["cave_address"], 16)
+
 CasioROMPatcher = CasioFirmwarePatcher
 
 if __name__ == "__main__":
