@@ -77,3 +77,7 @@ streamlit run web_app.py
 ### 🎛️ Bàn Phím Phần Cứng Ảo & Giám Sát Tài Nguyên CPU/RAM (v2.7.0)
 * **Virtual Casio Keypad:** Tích hợp tổ hợp phím `[▲]`, `[▼]`, `[AC]`, `[OPTN]`, `[=]` ngay dưới màn hình LCD để thao tác trực tiếp như trên máy tính cầm tay thật.
 * **Hardware Telemetry Profiler:** Đo lường chính xác tỷ lệ chiếm dụng trên tổng **4KB RAM** vật lý (`0.29%` ở chế độ 12B Streaming và `1.17%` ở chế độ 48B Full-Buffer) cùng chu kỳ xung nhịp CPU nX-U8 / nX-U16.
+
+### 🎓 Trợ Lý Sinh Đề Ngẫu Nhiên & Chấm Điểm Tự Động (v2.9.0)
+* **Smart Problem Generator:** Tự động khởi tạo đề luyện tập có nghiệm chuẩn xác cho tất cả các chuyên đề (Đại số, Giải tích AST, Số Kép, Phương pháp số) và biên dịch thẳng vào vùng đệm 48B/12B RAM.
+* **Interactive Tutor Scoreboard:** Theo dõi điểm số tự luyện của học sinh theo từng bước giải trên màn hình giả lập Casio.

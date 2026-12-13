@@ -166,6 +166,12 @@ def decode_micro_frames(ram_blob: bytearray) -> list[dict]:
         })
     return steps
 
+
+if "practice_score" not in st.session_state:
+    st.session_state.practice_score = 0
+if "solved_steps" not in st.session_state:
+    st.session_state.solved_steps = set()
+
 if "step_idx" not in st.session_state:
     st.session_state.step_idx = 0
 
@@ -455,7 +461,11 @@ with col_output:
                     user_ans = st.text_input("Nhập giá trị bạn tính được cho bước này:", key=f"ans_step_{st.session_state.step_idx}")
                     if user_ans.strip():
                         if user_ans.strip() in cur_step_obj["lcd_line"]:
-                            st.success(f"🎉 Chính xác! Kết quả trên LCD: `{cur_step_obj['lcd_line']}`")
+                            step_sig = f"{casio_mode}_{cur_step_obj['step_num']}_{cur_step_obj['lcd_line']}"
+                            if step_sig not in st.session_state.solved_steps:
+                                st.session_state.solved_steps.add(step_sig)
+                                st.session_state.practice_score += 10
+                            st.success(f"🎉 Chính xác (+10 điểm)! Kết quả trên LCD: `{cur_step_obj['lcd_line']}`")
                         else:
                             st.error("❌ Chưa khớp, hãy kiểm tra lại phép biến đổi hoặc bấm Tiếp để xem gợi ý.")
 
