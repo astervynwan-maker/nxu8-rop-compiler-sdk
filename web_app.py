@@ -237,7 +237,9 @@ col_input, col_output = st.columns([1, 1.35], gap="large")
 with col_input:
     if "MODE 1:" in casio_mode:
         st.subheader("1. Nhập bảng phân bố tần số ghép nhóm")
-        num_classes = st.number_input("Số nhóm lớp (k):", min_value=2, max_value=10, value=4, step=1)
+        c_k, c_q = st.columns(2)
+        num_classes = c_k.number_input("Số nhóm lớp (k):", min_value=2, max_value=10, value=4, step=1)
+        target_q = c_q.selectbox("Tứ phân vị cần tính:", [1, 2, 3], format_func=lambda x: f"Q{x} ({'Trung vị' if x==2 else '25%' if x==1 else '75%'})")
         default_data = [(10.0, 20.0, 5), (20.0, 30.0, 12), (30.0, 40.0, 15), (40.0, 50.0, 8)]
         intervals = []
         input_valid = True
