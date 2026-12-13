@@ -62,3 +62,14 @@ Phiên bản nâng cấp tích hợp **Động cơ giải toán từng bước s
 ### ⚡ Chế Độ Siêu Nén 12 Bytes Streaming & Xuất Payload Nhị Phân
 * **12 Bytes Streaming (1-Frame Sliding Window):** Giảm mức tiêu thụ RAM xuống chỉ còn **12 Bytes duy nhất** bằng cơ chế ghi đè trực tiếp khung dữ liệu khi người dùng nhấn phím `[=]` chuyển bước.
 * **Firmware Binary Export:** Hỗ trợ xuất trực tiếp vùng nhớ đệm đã mã hóa `XOR-0x55` ra tệp nhị phân `.bin` để nạp kiểm thử trên trình giả lập **CasioEmu** hoặc phần cứng thực tế.
+
+### 🛠️ Công Cụ Kiểm Chứng & Triển Khai Nhanh (v2.4.0)
+* **Live Graphviz AST Visualizer:** Trực quan hóa cấu trúc cây cú pháp đa thức ngay trên giao diện Web cho các chuyên đề Đạo hàm và Tích phân.
+* **CasioEmu Lua Bridge:** Xuất trực tiếp kịch bản `.lua` tự động nạp byte vào vùng nhớ RAM của trình giả lập **CasioEmu** (`0xD100` cho fx-580VN X và `0xE200` cho fx-880BTG).
+* **Compact URI & Reverse Disassembler:** Mã hóa và dịch ngược gói tin `CASIO-MICRO-OS://` kiểm tra tính toàn vẹn 12-byte micro-frames.
+
+```bash
+# Cài đặt và khởi chạy nhanh
+pip install -r requirements.txt
+streamlit run web_app.py
+```

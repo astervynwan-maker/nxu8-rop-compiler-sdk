@@ -405,6 +405,32 @@ with col_output:
                 b64_str = base64.b64encode(bytes(active_ram_bytes)).decode("ascii")
                 st.code(f"CASIO-MICRO-OS://{profile['arch']}/{len(active_ram_bytes)}B/{b64_str}", language="text")
 
+                st.divider()
+                st.markdown("##### 🔍 Bộ Giải Mã Ngược Khung RAM (Reverse Disassembler)")
+                uri_input = st.text_input(
+                    "Dán chuỗi CASIO-MICRO-OS://... hoặc chuỗi Hex (24 hoặc 96 ký tự) để dịch ngược:",
+                    placeholder="Ví dụ: CASIO-MICRO-OS://nX-U8/48B/...",
+                    key="rev_uri_input"
+                )
+                if uri_input.strip():
+                    try:
+                        raw_str = uri_input.strip()
+                        if raw_str.startswith("CASIO-MICRO-OS://"):
+                            b64_part = raw_str.split("/")[-1]
+                            decoded_bytes = bytearray(base64.b64decode(b64_part))
+                        else:
+                            decoded_bytes = bytearray.fromhex(raw_str.replace(" ", ""))
+                        
+                        if len(decoded_bytes) % 12 != 0 or len(decoded_bytes) == 0:
+                            st.error(f"❌ Độ dài không hợp lệ ({len(decoded_bytes)} bytes). Phải là bội số của 12 bytes.")
+                        else:
+                            rev_steps = decode_micro_frames(decoded_bytes)
+                            st.success(f"✅ Giải mã thành công {len(rev_steps)} khung ({len(decoded_bytes)} Bytes RAM):")
+                            st.dataframe(pd.DataFrame(rev_steps)[["step_num", "lcd_line", "description", "raw_frame"]], use_container_width=True, hide_index=True)
+                    except Exception as err:
+                        st.error(f"❌ Lỗi giải mã gói tin: {err}")
+
+
             st.divider()
             active_ram_bytes = ram_blob[st.session_state.step_idx*12 : (st.session_state.step_idx+1)*12] if is_streaming_12b else ram_blob
             ex_c1, ex_c2, ex_c3 = st.columns([1.2, 1, 1])
