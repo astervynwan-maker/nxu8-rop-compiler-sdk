@@ -71,7 +71,7 @@ def decode_micro_frames(ram_blob: bytearray) -> list[dict]:
             "step_num": (idx // 12) + 1,
             "lcd_line": f"{label} = {val:g}",
             "description": desc,
-            "raw_frame": frame.hex(" ").upper()
+            "raw_frame": frame.hex(" ").upper(), "is_final": (idx // 12) == 3
         })
     return steps
 
