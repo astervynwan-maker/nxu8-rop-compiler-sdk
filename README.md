@@ -56,3 +56,4 @@ Phiên bản nâng cấp tích hợp **Động cơ giải toán từng bước s
   * **MODE 1:** Thống kê ghép nhóm — Nội suy tứ phân vị ($Q_1, Q_2, Q_3$) từng bước.
   * **MODE 2:** Giải phương trình bậc hai ($ax^2 + bx + c = 0$) — Phân tích $\Delta, \sqrt{\Delta}, x_1, x_2$ (hỗ trợ cả nghiệm kép và nghiệm phức).
   * **MODE 3:** Giải hệ phương trình bậc nhất 2 ẩn — Tính định thức Cramer ($D, D_x, x, y$) từng bước.
+  * **MODE 4:** Đạo hàm đa thức từng bước bằng **Cây cú pháp trừu tượng (AST)** — Hiển thị quy tắc hạ bậc, rút gọn biểu thức và tính $f'(x_0)$ trên 48 Bytes RAM.

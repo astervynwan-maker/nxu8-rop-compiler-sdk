@@ -119,6 +119,77 @@ class CasioStepMicroEngine:
 
         return ram_blob
 
+
+    def compile_ast_derivative(self, expr_str: str, x0: float = 2.0) -> tuple[bytearray, list[str]]:
+        """Phân tích AST biểu thức đa thức và biên dịch 4 bước đạo hàm vào đúng 48 Bytes RAM."""
+        import ast
+        clean_expr = expr_str.replace("^", "**").replace(" ", "")
+        # Tự động thêm dấu * giữa hệ số và biến x (ví dụ: 3x -> 3*x)
+        import re
+        clean_expr = re.sub(r'(\d)(x)', r'\1*\2', clean_expr)
+        
+        tree = ast.parse(clean_expr, mode='eval').body
+        terms = [] # list of (coef, power)
+
+        def extract_terms(node, sign=1.0):
+            if isinstance(node, ast.BinOp):
+                if isinstance(node.op, ast.Add):
+                    extract_terms(node.left, sign)
+                    extract_terms(node.right, sign)
+                elif isinstance(node.op, ast.Sub):
+                    extract_terms(node.left, sign)
+                    extract_terms(node.right, -sign)
+                elif isinstance(node.op, ast.Mult):
+                    c = float(ast.literal_eval(node.left)) * sign
+                    if isinstance(node.right, ast.Name):
+                        terms.append((c, 1.0))
+                    elif isinstance(node.right, ast.BinOp) and isinstance(node.right.op, ast.Pow):
+                        p = float(ast.literal_eval(node.right.right))
+                        terms.append((c, p))
+                elif isinstance(node.op, ast.Pow):
+                    p = float(ast.literal_eval(node.right))
+                    terms.append((sign, p))
+            elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+                extract_terms(node.operand, -sign)
+            elif isinstance(node, ast.Name) and node.id == 'x':
+                terms.append((sign, 1.0))
+            elif isinstance(node, ast.Constant):
+                terms.append((float(node.value) * sign, 0.0))
+
+        extract_terms(tree)
+        if not terms:
+            raise ValueError("Chỉ hỗ trợ đa thức dạng a*x^n + b*x + c")
+
+        # Tính đạo hàm từng hạng tử qua AST
+        deriv_terms = [(c * p, p - 1) for c, p in terms if p != 0]
+        
+        # Tạo chuỗi biểu diễn đại số từng bước
+        f_orig = " + ".join(f"{c:g}x^{int(p)}" if p > 1 else (f"{c:g}x" if p == 1 else f"{c:g}") for c, p in terms).replace("+ -", "- ")
+        f_rule = " + ".join(f"({c:g}*{int(p)})x^{int(p-1)}" for c, p in terms if p != 0).replace("+ -", "- ") or "0"
+        f_simp = " + ".join(f"{c:g}x^{int(p)}" if p > 1 else (f"{c:g}x" if p == 1 else f"{c:g}") for c, p in deriv_terms).replace("+ -", "- ") or "0"
+        
+        val_at_x0 = sum(c * (x0 ** p) for c, p in deriv_terms)
+
+        ram_blob = bytearray()
+        # Bước 1: Đếm số node hạng tử trên cây AST (Token 0x4153 -> 'AS')
+        ram_blob.extend(self._pack_12byte_frame(0x4153, float(len(terms)), is_final=False))
+        # Bước 2: Bậc cao nhất của đa thức sau khi hạ bậc (Token 0x4447 -> 'DG')
+        max_deg = max((p for _, p in deriv_terms), default=0.0)
+        ram_blob.extend(self._pack_12byte_frame(0x4447, max_deg, is_final=False))
+        # Bước 3: Hệ số tự do của đạo hàm f'(0) (Token 0x4630 -> 'F0')
+        f_prime_0 = sum(c for c, p in deriv_terms if p == 0)
+        ram_blob.extend(self._pack_12byte_frame(0x4630, f_prime_0, is_final=False))
+        # Bước 4: Giá trị đạo hàm tại x0: f'(x0) (Token 0x4658 -> 'FX')
+        ram_blob.extend(self._pack_12byte_frame(0x4658, val_at_x0, is_final=True))
+
+        step_texts = [
+            f"AST Parse: f(x) = {f_orig}",
+            f"Quy tac: f'(x) = {f_rule}",
+            f"Rut gon: f'(x) = {f_simp}",
+            f"Tai x={x0:g} => f'({x0:g}) = {val_at_x0:g}"
+        ]
+        return ram_blob, step_texts
+
 if __name__ == "__main__":
     sample_data = [
         ClassInterval(10, 20, 5),

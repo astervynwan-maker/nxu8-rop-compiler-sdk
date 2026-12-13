@@ -90,7 +90,11 @@ def decode_micro_frames(ram_blob: bytearray) -> list[dict]:
         0x4950: ("Im(x) = sqrt(|D|)/2a", "Tính hệ số phần ảo (+/- i) của nghiệm phức"),
         0x4430: ("D = a1*b2 - a2*b1", "Tính định thức chính D của hệ phương trình"),
         0x4458: ("Dx = c1*b2 - c2*b1", "Tính định thức Dx theo cột hệ số tự do"),
-        0x5931: ("y = Dy / D", "Tính nghiệm y từ định thức Dy và D")
+        0x5931: ("y = Dy / D", "Tính nghiệm y từ định thức Dy và D"),
+        0x4153: ("AST Nodes", "Phân tích cây cú pháp trừu tượng đa thức"),
+        0x4447: ("Max Degree", "Hạ bậc số mũ theo quy tắc (x^n)' = n*x^(n-1)"),
+        0x4630: ("f'(0)", "Rút gọn hệ số tự do của biểu thức đạo hàm"),
+        0x4658: ("f'(x0)", "Tính giá trị đạo hàm tại điểm x0")
     }
     steps = []
     for idx in range(0, len(ram_blob), 12):
@@ -127,7 +131,7 @@ selected_model = st.selectbox(
 
 casio_mode = st.radio(
     "🎛️ Phím [MODE] - Chọn ứng dụng trên vùng đệm 48 Bytes RAM:",
-    ["MODE 1: Thống kê ghép nhóm (Tứ phân vị)", "MODE 2: Phương trình bậc hai", "MODE 3: Hệ PT bậc nhất 2 ẩn (Cramer)"],
+    ["MODE 1: Thống kê ghép nhóm", "MODE 2: Phương trình bậc hai", "MODE 3: Hệ PT 2 ẩn (Cramer)", "MODE 4: Đạo hàm AST từng bước"],
     horizontal=True,
     key="casio_app_mode"
 )
@@ -203,6 +207,15 @@ with col_input:
         if st.button("🚀 Giải Hệ PT Từng Bước (Cramer)", type="primary", use_container_width=True, key="u_run_sys"):
             st.session_state.run_active = True
             st.session_state.step_idx = 0
+    else:
+        st.subheader("1. Nhập hàm số đa thức f(x) & điểm tính đạo hàm")
+        poly_str = st.text_input("Biểu thức f(x):", value="3x^3 - 5x^2 + 4x - 7", key="ast_poly")
+        x0_val = st.number_input("Tính đạo hàm tại điểm x₀ =", value=2.0, step=1.0, key="ast_x0")
+        st.info(f"Biên dịch cây AST cho: **f(x) = {poly_str}** tại **x₀ = {x0_val:g}**")
+        input_valid = bool(poly_str.strip())
+        if st.button("🚀 Phân Tích AST & Đạo Hàm Từng Bước", type="primary", use_container_width=True, key="u_run_ast"):
+            st.session_state.run_active = True
+            st.session_state.step_idx = 0
 
 with col_output:
     st.subheader("2. Màn Hình LCD Tương Tác & Kiểm Chứng Firmware")
@@ -214,8 +227,19 @@ with col_output:
             
             # Biên dịch gói tin giải từng bước siêu nén (48 Bytes)
             micro_engine = CasioStepMicroEngine(stats)
-            ram_blob = micro_engine.compile_quartile_steps(q=target_q) if "MODE 1" in casio_mode else (CasioStepMicroEngine().compile_quadratic_equation(quad_a, quad_b, quad_c) if "MODE 2" in casio_mode else CasioStepMicroEngine().compile_linear_system_2x2(a1, b1, c1, a2, b2, c2))
+            ast_texts = None
+            if "MODE 1" in casio_mode:
+                ram_blob = micro_engine.compile_quartile_steps(q=target_q)
+            elif "MODE 2" in casio_mode:
+                ram_blob = CasioStepMicroEngine().compile_quadratic_equation(quad_a, quad_b, quad_c)
+            elif "MODE 3" in casio_mode:
+                ram_blob = CasioStepMicroEngine().compile_linear_system_2x2(a1, b1, c1, a2, b2, c2)
+            else:
+                ram_blob, ast_texts = CasioStepMicroEngine().compile_ast_derivative(poly_str, x0_val)
             decoded_steps = decode_micro_frames(ram_blob)
+            if ast_texts:
+                for i_s, txt_s in enumerate(ast_texts):
+                    decoded_steps[i_s]["lcd_line"] = txt_s
             
             cur_step = decoded_steps[st.session_state.step_idx]
 
