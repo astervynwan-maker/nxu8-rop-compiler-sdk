@@ -359,6 +359,42 @@ class CasioStepMicroEngine:
         ]
         return ram_blob, step_texts
 
+
+    def compile_newton_raphson(self, expr_str: str, x0: float = 1.0) -> tuple[bytearray, list[str]]:
+        """Giải phương trình f(x) = 0 qua 4 bước lặp Newton-Raphson bằng Số Kép trong 48 Bytes RAM."""
+        import re
+        clean_expr = re.sub(r'(\d)(x|sin|cos|exp|ln)', r'\1*\2', expr_str.replace("^", "**").replace(" ", ""))
+        
+        def eval_dual(val_x: float):
+            safe_env = {
+                "x": DualNumber(val_x, 1.0),
+                "sin": DualNumber.sin,
+                "cos": DualNumber.cos,
+                "exp": DualNumber.exp,
+                "ln": DualNumber.log,
+                "pi": math.pi,
+                "e": math.e,
+                "__builtins__": {}
+            }
+            res = eval(clean_expr, safe_env)
+            return res if isinstance(res, DualNumber) else DualNumber(float(res), 0.0)
+
+        ram_blob = bytearray()
+        step_texts = []
+        curr_x = float(x0)
+        tokens = [0x4E31, 0x4E32, 0x4E33, 0x4E34] # N1, N2, N3, N4
+
+        for idx in range(4):
+            d_res = eval_dual(curr_x)
+            if abs(d_res.dual) < 1e-12:
+                raise ValueError(f"Đạo hàm f'({curr_x:g}) ≈ 0 tại bước {idx+1}, hãy chọn giá trị khởi tạo x₀ khác!")
+            next_x = curr_x - (d_res.real / d_res.dual)
+            ram_blob.extend(self._pack_12byte_frame(tokens[idx], next_x, is_final=(idx == 3)))
+            step_texts.append(f"Lan {idx+1}: x{idx+1} = {curr_x:.5g} - f/f' = {next_x:.7g}")
+            curr_x = next_x
+
+        return ram_blob, step_texts
+
 if __name__ == "__main__":
     sample_data = [
         ClassInterval(10, 20, 5),

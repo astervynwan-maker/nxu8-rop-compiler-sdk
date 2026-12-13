@@ -139,7 +139,11 @@ def decode_micro_frames(ram_blob: bytearray) -> list[dict]:
         0x4431: ("Dual x = x0 + 1e", "Nạp biến số kép vào thanh ghi RAM"),
         0x4652: ("Real f(x0)", "Tính phần thực giá trị hàm hợp tại x0"),
         0x4648: ("Check Grad", "Kiểm chứng độ dốc tiếp tuyến"),
-        0x4455: ("Dual f'(x0)", "Trích xuất đạo hàm chính xác từ phần kép")
+        0x4455: ("Dual f'(x0)", "Trích xuất đạo hàm chính xác từ phần kép"),
+        0x4E31: ("Newton Step 1", "Vòng lặp tiếp tuyến Newton-Raphson lần 1"),
+        0x4E32: ("Newton Step 2", "Vòng lặp tiếp tuyến Newton-Raphson lần 2"),
+        0x4E33: ("Newton Step 3", "Vòng lặp tiếp tuyến Newton-Raphson lần 3"),
+        0x4E34: ("Newton Root x*", "Nghiệm xấp xỉ hội tụ sau 4 bước lặp")
     }
     steps = []
     for idx in range(0, len(ram_blob), 12):
@@ -176,7 +180,7 @@ selected_model = st.selectbox(
 
 casio_mode = st.radio(
     "🎛️ Phím [MODE] - Chọn ứng dụng trên vùng đệm 48 Bytes RAM:",
-    ["MODE 1: Thống kê", "MODE 2: PT bậc hai", "MODE 3: Hệ PT 2 ẩn", "MODE 4: Đạo hàm AST", "MODE 5: Tích phân AST", "MODE 6: Hàm hợp Số Kép"],
+    ["MODE 1: Thống kê", "MODE 2: PT bậc hai", "MODE 3: Hệ PT 2 ẩn", "MODE 4: Đạo hàm AST", "MODE 5: Tích phân AST", "MODE 6: Hàm hợp Số Kép", "MODE 7: Giải PT Newton"],
     horizontal=True,
     key="casio_app_mode"
 )
@@ -300,6 +304,15 @@ with col_input:
         if st.button("🚀 Chạy Tự Động Vi Phân Số Kép (48B RAM)", type="primary", use_container_width=True, key="u_run_dual"):
             st.session_state.run_active = True
             st.session_state.step_idx = 0
+    else:
+        st.subheader("1. Giải phương trình siêu việt f(x) = 0 (Newton-Raphson)")
+        nr_expr = st.text_input("Phương trình f(x) = 0 (nhập vế trái f(x)):", value="cos(x) - x", key="nr_expr")
+        nr_x0 = st.number_input("Giá trị dự đoán ban đầu x₀:", value=0.5, step=0.1, key="nr_x0")
+        st.info(f"Tìm nghiệm thực của **{nr_expr} = 0** xuất phát từ **x₀ = {nr_x0:g}** qua 4 bước lặp tiếp tuyến.")
+        input_valid = bool(nr_expr.strip())
+        if st.button("🚀 Chạy Hội Tụ Newton-Raphson (48B RAM)", type="primary", use_container_width=True, key="u_run_nr"):
+            st.session_state.run_active = True
+            st.session_state.step_idx = 0
 
 with col_output:
     st.subheader("2. Màn Hình LCD Tương Tác & Kiểm Chứng Firmware")
@@ -322,8 +335,10 @@ with col_output:
                 ram_blob, ast_texts = CasioStepMicroEngine().compile_ast_derivative(poly_str, x0_val)
             elif "MODE 5" in casio_mode:
                 ram_blob, ast_texts = CasioStepMicroEngine().compile_ast_integral(int_poly, int_a, int_b)
-            else:
+            elif "MODE 6" in casio_mode:
                 ram_blob, ast_texts = CasioStepMicroEngine().compile_dual_autodiff(dual_expr, dual_x0)
+            else:
+                ram_blob, ast_texts = CasioStepMicroEngine().compile_newton_raphson(nr_expr, nr_x0)
             decoded_steps = decode_micro_frames(ram_blob)
             if ast_texts:
                 for i_s, txt_s in enumerate(ast_texts):
@@ -405,8 +420,8 @@ with col_output:
 
             with tab5:
                 st.markdown("##### 🌳 Trực Quan Hóa Cây Cú Pháp Trừu Tượng (AST)")
-                if "MODE 4" in casio_mode or "MODE 5" in casio_mode or "MODE 6" in casio_mode:
-                    target_expr = poly_str if "MODE 4" in casio_mode else (int_poly if "MODE 5" in casio_mode else dual_expr)
+                if any(m in casio_mode for m in ["MODE 4", "MODE 5", "MODE 6", "MODE 7"]):
+                    target_expr = poly_str if "MODE 4" in casio_mode else (int_poly if "MODE 5" in casio_mode else (dual_expr if "MODE 6" in casio_mode else nr_expr))
                     try:
                         dot_graph = build_ast_graphviz(target_expr)
                         st.graphviz_chart(dot_graph, use_container_width=True)

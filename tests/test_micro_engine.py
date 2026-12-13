@@ -48,3 +48,10 @@ def test_mode6_dual_autodiff():
     blob, steps = engine.compile_dual_autodiff("sin(x^2) + exp(2*x) - ln(x)", x0=1.0)
     assert_valid_48b_blob(blob)
     assert len(steps) == 4
+
+def test_mode7_newton_raphson():
+    engine = CasioStepMicroEngine()
+    blob, steps = engine.compile_newton_raphson("cos(x) - x", x0=0.5)
+    assert_valid_48b_blob(blob)
+    assert len(steps) == 4
+    assert "0.739085" in steps[-1]
