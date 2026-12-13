@@ -235,58 +235,43 @@ tutor_mode = st.checkbox(
 col_input, col_output = st.columns([1, 1.35], gap="large")
 
 with col_input:
-    if "MODE 1" in casio_mode:
+    if "MODE 1:" in casio_mode:
         st.subheader("1. Nhập bảng phân bố tần số ghép nhóm")
-
-        num_classes = st.number_input("Số lượng nhóm (khoảng lớp k):", min_value=2, max_value=12, value=4)
-        target_q = st.radio("Chọn đại lượng giải từng bước:", [1, 2, 3], format_func=lambda x: f"Tứ phân vị Q{x}" + (" (Trung vị Me)" if x == 2 else ""), horizontal=True)
-    
-        default_data = [
-            (10.0, 20.0, 5),
-            (20.0, 30.0, 12),
-            (30.0, 40.0, 15),
-            (40.0, 50.0, 8)
-        ]
+        num_classes = st.number_input("Số nhóm lớp (k):", min_value=2, max_value=10, value=4, step=1)
+        default_data = [(10.0, 20.0, 5), (20.0, 30.0, 12), (30.0, 40.0, 15), (40.0, 50.0, 8)]
         intervals = []
         input_valid = True
-    
         for i in range(int(num_classes)):
             d_a, d_b, d_n = default_data[i] if i < len(default_data) else (float(i*10+10), float(i*10+20), 5)
             c1, c2, c3 = st.columns(3)
             a = c1.number_input(f"Cận dưới a_{i+1}", value=d_a, key=f"a_{i}")
             b = c2.number_input(f"Cận trên b_{i+1}", value=d_b, key=f"b_{i}")
             n = c3.number_input(f"Tần số n_{i+1}", min_value=1, value=d_n, key=f"n_{i}")
-        
             if b <= a:
                 st.warning(f"⚠️ Nhóm {i+1}: Cận trên ({b}) phải lớn hơn cận dưới ({a}).")
                 input_valid = False
             intervals.append(ClassInterval(a, b, int(n)))
-
         if st.button("🚀 Nạp Dữ Liệu & Khởi Chạy Hệ Thống", type="primary", use_container_width=True, disabled=not input_valid):
             st.session_state.step_idx = 0
             st.session_state.run_active = True
 
-    else:
+    elif "MODE 2:" in casio_mode:
         st.subheader("1. Nhập hệ số phương trình ax² + bx + c = 0")
         c_a, c_b, c_c = st.columns(3)
-        with c_a:
-            quad_a = st.number_input("Hệ số a (≠ 0)", value=1.0, step=1.0, key="u_quad_a")
-        with c_b:
-            quad_b = st.number_input("Hệ số b", value=-5.0, step=1.0, key="u_quad_b")
-        with c_c:
-            quad_c = st.number_input("Hệ số c", value=6.0, step=1.0, key="u_quad_c")
-        
-        st.info(f"Phương trình đang xét: **{quad_a:g}x² + ({quad_b:g})x + ({quad_c:g}) = 0**")
+        quad_a = c_a.number_input("Hệ số a (≠ 0)", value=1.0, step=1.0, key="u_quad_a")
+        quad_b = c_b.number_input("Hệ số b", value=-5.0, step=1.0, key="u_quad_b")
+        quad_c = c_c.number_input("Hệ số c", value=6.0, step=1.0, key="u_quad_c")
+        st.info(f"Phương trình: **{quad_a:g}x² + ({quad_b:g})x + ({quad_c:g}) = 0**")
         input_valid = (quad_a != 0)
         if not input_valid:
-            st.error("❌ Hệ số a phải khác 0 để là phương trình bậc hai!")
-        if st.button("🚀 Nạp Hệ Số & Khởi Chạy Hệ Thống", type="primary", use_container_width=True, key="u_run_quad"):
+            st.error("❌ Hệ số a phải khác 0!")
+        if st.button("🚀 Giải Phương Trình Bậc Hai (48B RAM)", type="primary", use_container_width=True, key="u_run_quad"):
             if input_valid:
                 st.session_state.run_active = True
                 st.session_state.step_idx = 0
-    else:
+
+    elif "MODE 3:" in casio_mode:
         st.subheader("1. Nhập hệ phương trình bậc nhất 2 ẩn")
-        st.caption("Dạng chuẩn: a₁x + b₁y = c₁  và  a₂x + b₂y = c₂")
         r1c1, r1c2, r1c3 = st.columns(3)
         a1 = r1c1.number_input("a₁", value=2.0, step=1.0, key="sys_a1")
         b1 = r1c2.number_input("b₁", value=1.0, step=1.0, key="sys_b1")
@@ -300,7 +285,8 @@ with col_input:
         if st.button("🚀 Giải Hệ PT Từng Bước (Cramer)", type="primary", use_container_width=True, key="u_run_sys"):
             st.session_state.run_active = True
             st.session_state.step_idx = 0
-    elif "MODE 4" in casio_mode:
+
+    elif "MODE 4:" in casio_mode:
         st.subheader("1. Nhập hàm số đa thức f(x) & điểm tính đạo hàm")
         poly_str = st.text_input("Biểu thức f(x):", value="3x^3 - 5x^2 + 4x - 7", key="ast_poly")
         x0_val = st.number_input("Tính đạo hàm tại điểm x₀ =", value=2.0, step=1.0, key="ast_x0")
@@ -309,7 +295,8 @@ with col_input:
         if st.button("🚀 Phân Tích AST & Đạo Hàm Từng Bước", type="primary", use_container_width=True, key="u_run_ast"):
             st.session_state.run_active = True
             st.session_state.step_idx = 0
-    elif "MODE 5" in casio_mode:
+
+    elif "MODE 5:" in casio_mode:
         st.subheader("1. Nhập hàm dưới dấu tích phân & hai cận [a, b]")
         int_poly = st.text_input("Biểu thức f(x):", value="3x^2 + 2x + 1", key="ast_int_poly")
         ic1, ic2 = st.columns(2)
@@ -320,7 +307,8 @@ with col_input:
         if st.button("🚀 Phân Tích AST & Tính Tích Phân Từng Bước", type="primary", use_container_width=True, key="u_run_int"):
             st.session_state.run_active = True
             st.session_state.step_idx = 0
-    elif "MODE 6" in casio_mode:
+
+    elif "MODE 6:" in casio_mode:
         st.subheader("1. Nhập hàm hợp siêu việt (sin, cos, exp, ln)")
         dual_expr = st.text_input("Biểu thức f(x):", value="sin(x^2) + exp(2*x) - ln(x)", key="dual_expr")
         dual_x0 = st.number_input("Tính tại điểm x₀:", value=1.0, step=0.5, key="dual_x0")
@@ -329,7 +317,8 @@ with col_input:
         if st.button("🚀 Chạy Tự Động Vi Phân Số Kép (48B RAM)", type="primary", use_container_width=True, key="u_run_dual"):
             st.session_state.run_active = True
             st.session_state.step_idx = 0
-    else:
+
+    elif "MODE 7:" in casio_mode:
         st.subheader("1. Giải phương trình siêu việt f(x) = 0 (Newton-Raphson)")
         nr_expr = st.text_input("Phương trình f(x) = 0 (nhập vế trái f(x)):", value="cos(x) - x", key="nr_expr")
         nr_x0 = st.number_input("Giá trị dự đoán ban đầu x₀:", value=0.5, step=0.1, key="nr_x0")
@@ -338,7 +327,8 @@ with col_input:
         if st.button("🚀 Chạy Hội Tụ Newton-Raphson (48B RAM)", type="primary", use_container_width=True, key="u_run_nr"):
             st.session_state.run_active = True
             st.session_state.step_idx = 0
-    else:
+
+    elif "MODE 8:" in casio_mode:
         st.subheader("1. Nhập số phức z = a + bi & lũy thừa bậc n")
         zc1, zc2, zc3 = st.columns(3)
         z_re = zc1.number_input("Phần thực a:", value=1.0, step=1.0, key="z_re")
@@ -352,7 +342,8 @@ with col_input:
             if input_valid:
                 st.session_state.run_active = True
                 st.session_state.step_idx = 0
-    else:
+
+    elif "MODE 9:" in casio_mode:
         st.subheader("1. Nhập ma trận vuông cấp 2: A = [[a, b], [c, d]]")
         mc1, mc2 = st.columns(2)
         m11 = mc1.number_input("Phần tử a [1,1]:", value=4.0, step=1.0, key="mat_11")
@@ -363,6 +354,19 @@ with col_input:
         st.info(f"Ma trận A = **[[{m11:g}, {m12:g}], [{m21:g}, {m22:g}]]**")
         input_valid = True
         if st.button("🚀 Tính Định Thức & Ma Trận Nghịch Đảo (48B RAM)", type="primary", use_container_width=True, key="u_run_mat"):
+            st.session_state.run_active = True
+            st.session_state.step_idx = 0
+
+    else:
+        st.subheader("1. Nhập thông số Cấp số cộng (CSC) / Cấp số nhân (CSN)")
+        seq_kind = st.radio("Loại dãy số:", ["Cấp số cộng (CSC)", "Cấp số nhân (CSN)"], horizontal=True, key="seq_kind")
+        sc1, sc2, sc3 = st.columns(3)
+        seq_u1 = sc1.number_input("Số hạng đầu u₁:", value=3.0, step=1.0, key="seq_u1")
+        seq_step = sc2.number_input("Công sai d / Công bội q:", value=2.0, step=1.0, key="seq_step")
+        seq_n = sc3.number_input("Số lượng số hạng n:", min_value=2, max_value=50, value=10, step=1, key="seq_n")
+        st.info(f"Tính số hạng tổng quát **u_{int(seq_n)}** và tổng **S_{int(seq_n)}** cho **{seq_kind}**")
+        input_valid = True
+        if st.button("🚀 Giải Cấp Số Từng Bước (48B RAM)", type="primary", use_container_width=True, key="u_run_seq"):
             st.session_state.run_active = True
             st.session_state.step_idx = 0
 
@@ -393,7 +397,7 @@ with col_output:
                 ram_blob, ast_texts = CasioStepMicroEngine().compile_newton_raphson(nr_expr, nr_x0)
             elif "MODE 8" in casio_mode:
                 ram_blob, ast_texts = CasioStepMicroEngine().compile_complex_demoivre(z_re, z_im, int(z_pow))
-            else:
+            elif "MODE 10" in casio_mode:
                 ram_blob, ast_texts = CasioStepMicroEngine().compile_matrix_2x2(m11, m12, m21, m22)
             decoded_steps = decode_micro_frames(ram_blob)
             if ast_texts:
@@ -440,7 +444,7 @@ with col_output:
                 m1, m2, m3, m4 = st.columns(4)
                 if "MODE 1" not in casio_mode:
                     for s_item in decoded_steps: st.info(f"**Bước {s_item['step_num']}:** `{s_item['lcd_line']}` — {s_item['description']}")
-                else:
+                elif "MODE 10" in casio_mode:
                     m1.metric("Cỡ mẫu (N)", stats.n)
                     m2.metric("Trung bình (x̄)", f"{stats.mean():.4f}")
                     m3.metric("Trung vị (Me)", f"{stats.quartile(2):.4f}")
@@ -512,7 +516,7 @@ with col_output:
                                 st.session_state.solved_steps.add(step_sig)
                                 st.session_state.practice_score += 10
                             st.success(f"🎉 Chính xác (+10 điểm)! Kết quả trên LCD: `{cur_step_obj['lcd_line']}`")
-                        else:
+                        elif "MODE 10" in casio_mode:
                             st.error("❌ Chưa khớp, hãy kiểm tra lại phép biến đổi hoặc bấm Tiếp để xem gợi ý.")
 
             active_ram_bytes = ram_blob[st.session_state.step_idx*12 : (st.session_state.step_idx+1)*12] if is_streaming_12b else ram_blob
@@ -526,7 +530,7 @@ with col_output:
                         st.graphviz_chart(dot_graph, use_container_width=True)
                     except Exception as ex:
                         st.warning(f"Không thể dựng đồ thị AST: {ex}")
-                else:
+                elif "MODE 10" in casio_mode:
                     st.info("💡 Chuyển sang **MODE 4 (Đạo hàm AST)** hoặc **MODE 5 (Tích phân AST)** để xem cấu trúc cây phân tích biểu thức trực tiếp.")
                 
                 st.markdown("##### 📡 Chuỗi Truyền Tải Nhanh (Base64 / Hex Compact)")
@@ -547,12 +551,12 @@ with col_output:
                         if raw_str.startswith("CASIO-MICRO-OS://"):
                             b64_part = raw_str.split("/")[-1]
                             decoded_bytes = bytearray(base64.b64decode(b64_part))
-                        else:
+                        elif "MODE 10" in casio_mode:
                             decoded_bytes = bytearray.fromhex(raw_str.replace(" ", ""))
                         
                         if len(decoded_bytes) % 12 != 0 or len(decoded_bytes) == 0:
                             st.error(f"❌ Độ dài không hợp lệ ({len(decoded_bytes)} bytes). Phải là bội số của 12 bytes.")
-                        else:
+                        elif "MODE 10" in casio_mode:
                             rev_steps = decode_micro_frames(decoded_bytes)
                             st.success(f"✅ Giải mã thành công {len(rev_steps)} khung ({len(decoded_bytes)} Bytes RAM):")
                             st.dataframe(pd.DataFrame(rev_steps)[["step_num", "lcd_line", "description", "raw_frame"]], use_container_width=True, hide_index=True)
@@ -566,7 +570,7 @@ with col_output:
             with ex_c1:
                 if is_streaming_12b:
                     st.warning(f"⚡ **Chế độ Streaming 12B:** Chỉ cấp phát **12 Bytes** RAM (Tiết kiệm 75% bộ nhớ).")
-                else:
+                elif "MODE 10" in casio_mode:
                     st.info(f"📦 **Chế độ Full-Buffer:** Cấp phát trọn gói **48 Bytes** RAM (4 khung × 12B).")
             with ex_c2:
                 st.download_button(
