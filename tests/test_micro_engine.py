@@ -42,3 +42,9 @@ def test_mode5_ast_integral():
     assert_valid_48b_blob(blob)
     assert len(steps) == 4
     assert "14" in steps[-1]
+
+def test_mode6_dual_autodiff():
+    engine = CasioStepMicroEngine()
+    blob, steps = engine.compile_dual_autodiff("sin(x^2) + exp(2*x) - ln(x)", x0=1.0)
+    assert_valid_48b_blob(blob)
+    assert len(steps) == 4

@@ -2,6 +2,62 @@ import math
 import struct
 from apps.grouped_stats import ClassInterval, GroupedStatisticsEngine
 
+
+class DualNumber:
+    """Số kép a + b*ε (ε^2 = 0) phục vụ Tự động vi phân (Forward-Mode AD) siêu nhẹ cho Casio."""
+    def __init__(self, real: float, dual: float = 0.0):
+        self.real = float(real)
+        self.dual = float(dual)
+
+    def __add__(self, o):
+        o = o if isinstance(o, DualNumber) else DualNumber(o)
+        return DualNumber(self.real + o.real, self.dual + o.dual)
+    __radd__ = __add__
+
+    def __sub__(self, o):
+        o = o if isinstance(o, DualNumber) else DualNumber(o)
+        return DualNumber(self.real - o.real, self.dual - o.dual)
+
+    def __rsub__(self, o):
+        o = o if isinstance(o, DualNumber) else DualNumber(o)
+        return DualNumber(o.real - self.real, o.dual - self.dual)
+
+    def __mul__(self, o):
+        o = o if isinstance(o, DualNumber) else DualNumber(o)
+        return DualNumber(self.real * o.real, self.real * o.dual + self.dual * o.real)
+    __rmul__ = __mul__
+
+    def __truediv__(self, o):
+        o = o if isinstance(o, DualNumber) else DualNumber(o)
+        return DualNumber(self.real / o.real, (self.dual * o.real - self.real * o.dual) / (o.real ** 2))
+
+    def __pow__(self, n):
+        n_val = n.real if isinstance(n, DualNumber) else float(n)
+        return DualNumber(self.real ** n_val, n_val * (self.real ** (n_val - 1.0)) * self.dual)
+
+    @staticmethod
+    def sin(x):
+        x = x if isinstance(x, DualNumber) else DualNumber(x)
+        return DualNumber(math.sin(x.real), math.cos(x.real) * x.dual)
+
+    @staticmethod
+    def cos(x):
+        x = x if isinstance(x, DualNumber) else DualNumber(x)
+        return DualNumber(math.cos(x.real), -math.sin(x.real) * x.dual)
+
+    @staticmethod
+    def exp(x):
+        x = x if isinstance(x, DualNumber) else DualNumber(x)
+        e = math.exp(x.real)
+        return DualNumber(e, e * x.dual)
+
+    @staticmethod
+    def log(x):
+        x = x if isinstance(x, DualNumber) else DualNumber(x)
+        if x.real <= 0:
+            raise ValueError("Biểu thức bên trong ln(...) phải dương tại x0!")
+        return DualNumber(math.log(x.real), x.dual / x.real)
+
 class CasioStepMicroEngine:
     """
     Động cơ Giải từng bước Siêu nén (Step-by-Step Micro-Engine) cho Casio fx-580VN X / 880BTG.
@@ -257,6 +313,49 @@ class CasioStepMicroEngine:
             f"Can duoi a={lower_a:g} => F({lower_a:g}) = {val_fa:g}",
             f"Can tren b={upper_b:g} => F({upper_b:g}) = {val_fb:g}",
             f"Tich phan I = F({upper_b:g}) - F({lower_a:g}) = {integral_res:g}"
+        ]
+        return ram_blob, step_texts
+
+
+    def compile_dual_autodiff(self, expr_str: str, x0: float = 1.0) -> tuple[bytearray, list[str]]:
+        """Tính giá trị & đạo hàm hàm hợp (sin, cos, exp, ln) tại x0 bằng Số Kép trong 48 Bytes RAM."""
+        import re
+        clean_expr = re.sub(r'(\d)(x|sin|cos|exp|ln)', r'\1*\2', expr_str.replace("^", "**").replace(" ", ""))
+        x_dual = DualNumber(x0, 1.0)
+        safe_env = {
+            "x": x_dual,
+            "sin": DualNumber.sin,
+            "cos": DualNumber.cos,
+            "exp": DualNumber.exp,
+            "ln": DualNumber.log,
+            "pi": math.pi,
+            "e": math.e,
+            "__builtins__": {}
+        }
+        res = eval(clean_expr, safe_env)
+        if not isinstance(res, DualNumber):
+            res = DualNumber(float(res), 0.0)
+
+        # Tính xấp xỉ sai phân hữu hạn để đối chiếu kiểm chứng
+        h = 1e-6
+        f_plus = eval(clean_expr, {**safe_env, "x": DualNumber(x0 + h, 0.0)}).real
+        num_grad = (f_plus - res.real) / h
+
+        ram_blob = bytearray()
+        # Bước 1: Khởi tạo biến kép x = x0 + 1*ε (Token 0x4431 -> 'D1')
+        ram_blob.extend(self._pack_12byte_frame(0x4431, x0, is_final=False))
+        # Bước 2: Phần thực f(x0) (Token 0x4652 -> 'FR')
+        ram_blob.extend(self._pack_12byte_frame(0x4652, res.real, is_final=False))
+        # Bước 3: Kiểm chứng sai phân f(x0 + h) (Token 0x4648 -> 'FH')
+        ram_blob.extend(self._pack_12byte_frame(0x4648, num_grad, is_final=False))
+        # Bước 4: Đạo hàm chính xác phần kép f'(x0) (Token 0x4455 -> 'DU')
+        ram_blob.extend(self._pack_12byte_frame(0x4455, res.dual, is_final=True))
+
+        step_texts = [
+            f"Khoi tao So Kep: x = {x0:g} + 1*eps",
+            f"Phan thuc f({x0:g}) = {res.real:.6g}",
+            f"Quy tac day chuyen (Chain Rule) hoan tat",
+            f"Phan kep => f'({x0:g}) = {res.dual:.6g}"
         ]
         return ram_blob, step_texts
 

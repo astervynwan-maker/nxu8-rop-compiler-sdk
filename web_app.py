@@ -135,7 +135,11 @@ def decode_micro_frames(ram_blob: bytearray) -> list[dict]:
         0x4E54: ("Nguyen ham F(x)", "Tìm nguyên hàm từng hạng tử qua cây AST"),
         0x4641: ("F(a)", "Tính giá trị nguyên hàm tại cận dưới a"),
         0x4642: ("F(b)", "Tính giá trị nguyên hàm tại cận trên b"),
-        0x494E: ("I = F(b) - F(a)", "Áp dụng công thức Newton-Leibniz")
+        0x494E: ("I = F(b) - F(a)", "Áp dụng công thức Newton-Leibniz"),
+        0x4431: ("Dual x = x0 + 1e", "Nạp biến số kép vào thanh ghi RAM"),
+        0x4652: ("Real f(x0)", "Tính phần thực giá trị hàm hợp tại x0"),
+        0x4648: ("Check Grad", "Kiểm chứng độ dốc tiếp tuyến"),
+        0x4455: ("Dual f'(x0)", "Trích xuất đạo hàm chính xác từ phần kép")
     }
     steps = []
     for idx in range(0, len(ram_blob), 12):
@@ -172,7 +176,7 @@ selected_model = st.selectbox(
 
 casio_mode = st.radio(
     "🎛️ Phím [MODE] - Chọn ứng dụng trên vùng đệm 48 Bytes RAM:",
-    ["MODE 1: Thống kê", "MODE 2: PT bậc hai", "MODE 3: Hệ PT 2 ẩn", "MODE 4: Đạo hàm AST", "MODE 5: Tích phân AST"],
+    ["MODE 1: Thống kê", "MODE 2: PT bậc hai", "MODE 3: Hệ PT 2 ẩn", "MODE 4: Đạo hàm AST", "MODE 5: Tích phân AST", "MODE 6: Hàm hợp Số Kép"],
     horizontal=True,
     key="casio_app_mode"
 )
@@ -287,6 +291,15 @@ with col_input:
         if st.button("🚀 Phân Tích AST & Tính Tích Phân Từng Bước", type="primary", use_container_width=True, key="u_run_int"):
             st.session_state.run_active = True
             st.session_state.step_idx = 0
+    else:
+        st.subheader("1. Nhập hàm hợp siêu việt (sin, cos, exp, ln)")
+        dual_expr = st.text_input("Biểu thức f(x):", value="sin(x^2) + exp(2*x) - ln(x)", key="dual_expr")
+        dual_x0 = st.number_input("Tính tại điểm x₀:", value=1.0, step=0.5, key="dual_x0")
+        st.info(f"Tự động vi phân Số Kép (Forward-Mode AD) cho **f(x) = {dual_expr}** tại **x₀ = {dual_x0:g}**")
+        input_valid = bool(dual_expr.strip())
+        if st.button("🚀 Chạy Tự Động Vi Phân Số Kép (48B RAM)", type="primary", use_container_width=True, key="u_run_dual"):
+            st.session_state.run_active = True
+            st.session_state.step_idx = 0
 
 with col_output:
     st.subheader("2. Màn Hình LCD Tương Tác & Kiểm Chứng Firmware")
@@ -307,8 +320,10 @@ with col_output:
                 ram_blob = CasioStepMicroEngine().compile_linear_system_2x2(a1, b1, c1, a2, b2, c2)
             elif "MODE 4" in casio_mode:
                 ram_blob, ast_texts = CasioStepMicroEngine().compile_ast_derivative(poly_str, x0_val)
-            else:
+            elif "MODE 5" in casio_mode:
                 ram_blob, ast_texts = CasioStepMicroEngine().compile_ast_integral(int_poly, int_a, int_b)
+            else:
+                ram_blob, ast_texts = CasioStepMicroEngine().compile_dual_autodiff(dual_expr, dual_x0)
             decoded_steps = decode_micro_frames(ram_blob)
             if ast_texts:
                 for i_s, txt_s in enumerate(ast_texts):
@@ -390,8 +405,8 @@ with col_output:
 
             with tab5:
                 st.markdown("##### 🌳 Trực Quan Hóa Cây Cú Pháp Trừu Tượng (AST)")
-                if "MODE 4" in casio_mode or "MODE 5" in casio_mode:
-                    target_expr = poly_str if "MODE 4" in casio_mode else int_poly
+                if "MODE 4" in casio_mode or "MODE 5" in casio_mode or "MODE 6" in casio_mode:
+                    target_expr = poly_str if "MODE 4" in casio_mode else (int_poly if "MODE 5" in casio_mode else dual_expr)
                     try:
                         dot_graph = build_ast_graphviz(target_expr)
                         st.graphviz_chart(dot_graph, use_container_width=True)
