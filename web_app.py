@@ -14,6 +14,21 @@ from build import compile_ir_to_rop
 st.set_page_config(page_title="Casio Giải Toán Từng Bước | Astervyn Wan", page_icon="🧮", layout="wide")
 
 # Thanh bên (Sidebar) chứa toàn bộ cấu hình kỹ thuật chuyên sâu cho lập trình viên
+VERIFIED_PROFILES = {
+    "Casio fx-580VN X (Kiến trúc nX-U8/100 - 20-bit)": {
+        "arch": "nX-U8",
+        "short_name": "fx-580VN X",
+        "ram_base": 0xD100,
+        "map": {"POP_ER0": 0x13B9A, "POP_ER2": 0x13C02, "ST_ER0_ER2": 0x14010, "RT": 0x13B9C}
+    },
+    "Casio fx-880BTG (Kiến trúc nX-U16 - 24-bit)": {
+        "arch": "nX-U16",
+        "short_name": "fx-880BTG",
+        "ram_base": 0xE200,
+        "map": {"POP_ER0": 0x24A10, "POP_ER2": 0x24A88, "ST_ER0_ER2": 0x25104, "RT": 0x24A12}
+    }
+}
+
 with st.sidebar:
     st.header("⚙️ Tùy Chọn Nâng Cao")
     dev_mode = st.toggle("🔬 Bật Chế độ Kỹ thuật / Lập trình viên (ROP & RAM)", value=False)
