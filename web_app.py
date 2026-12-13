@@ -14,6 +14,93 @@ from build import compile_ir_to_rop
 st.set_page_config(page_title="Casio Giải Toán Từng Bước | Astervyn Wan", page_icon="🧮", layout="wide")
 
 # Thanh bên (Sidebar) chứa toàn bộ cấu hình kỹ thuật chuyên sâu cho lập trình viên
+import struct
+
+def decode_micro_frames(ram_blob: bytearray) -> list[dict]:
+    token_map = {
+        0x4331: ("C1 (Lop chua Q)", "Xác định nhóm lớp chứa tứ phân vị"),
+        0x4346: ("CF (Tan so tich luy)", "Tính tần số tích lũy nhóm liền trước"),
+        0x4830: ("h0 (Do rong lop)", "Tính độ rộng khoảng lớp h = b - a"),
+        0x5245: ("Ket qua Q", "Áp dụng công thức nội suy tuyến tính"),
+        0x4445: ("Delta = b^2 - 4ac", "Tính biệt thức Delta của phương trình bậc hai"),
+        0x5351: ("sqrt(|Delta|)", "Tính căn bậc hai của |Delta|"),
+        0x5831: ("Nghiem x1", "Tính nghiệm thứ nhất / biến x"),
+        0x5832: ("Nghiem x2", "Tính nghiệm thứ hai của phương trình"),
+        0x4950: ("Im(x) = sqrt(|D|)/2a", "Tính phần ảo nghiệm phức"),
+        0x4430: ("D = a1*b2 - a2*b1", "Tính định thức chính D"),
+        0x4458: ("Dx = c1*b2 - c2*b1", "Tính định thức Dx"),
+        0x5931: ("Nghiem y = Dy / D", "Tính nghiệm y"),
+        0x4153: ("AST Nodes", "Phân tích cây cú pháp đa thức"),
+        0x4447: ("Max Degree", "Hạ bậc số mũ đạo hàm"),
+        0x4630: ("f'(0)", "Rút gọn hệ số tự do"),
+        0x4658: ("f'(x0)", "Tính giá trị đạo hàm tại x0"),
+        0x4E54: ("Nguyen ham F(x)", "Tìm nguyên hàm từng hạng tử"),
+        0x4641: ("F(a)", "Tính nguyên hàm tại cận dưới a"),
+        0x4642: ("F(b)", "Tính nguyên hàm tại cận trên b"),
+        0x494E: ("I = F(b) - F(a)", "Áp dụng công thức Newton-Leibniz"),
+        0x4431: ("Dual x = x0 + 1e", "Nạp biến số kép vào RAM"),
+        0x4652: ("Real f(x0)", "Tính giá trị hàm hợp tại x0"),
+        0x4648: ("Check Grad", "Kiểm chứng độ dốc tiếp tuyến"),
+        0x4455: ("Dual f'(x0)", "Đạo hàm chính xác từ phần kép"),
+        0x4E31: ("Newton Step 1", "Vòng lặp tiếp tuyến lần 1"),
+        0x4E32: ("Newton Step 2", "Vòng lặp tiếp tuyến lần 2"),
+        0x4E33: ("Newton Step 3", "Vòng lặp tiếp tuyến lần 3"),
+        0x4E34: ("Newton Root x*", "Nghiệm hội tụ sau 4 bước lặp"),
+        0x4D44: ("Modun r = |z|", "Tính môđun số phức z = a + bi"),
+        0x4152: ("Arg(z) [deg]", "Tính góc acgumen phi"),
+        0x5A52: ("Re(z^n)", "Tính phần thực theo De Moivre"),
+        0x5A49: ("Im(z^n)", "Tính phần ảo theo De Moivre"),
+        0x444D: ("det(A) = ad - bc", "Tính định thức ma trận vuông cấp 2"),
+        0x4931: ("A^-1 [1,1]", "Phần tử [1,1] ma trận nghịch đảo"),
+        0x4932: ("A^-1 [1,2]", "Phần tử [1,2] ma trận nghịch đảo"),
+        0x4934: ("A^-1 [2,2]", "Phần tử [2,2] ma trận nghịch đảo"),
+        0x5531: ("So hang dau u1", "Xác định số hạng đầu tiên"),
+        0x5532: ("So hang u2", "Tính số hạng thứ hai"),
+        0x554E: ("So hang u_n", "Tính số hạng tổng quát thứ n"),
+        0x534E: ("Tong S_n", "Tính tổng n số hạng đầu"),
+        0x4E4F: ("Khong co nghiem thuc", "Kiểm tra điều kiện tồn tại nghiệm"),
+    }
+    steps = []
+    for idx in range(0, len(ram_blob), 12):
+        frame = ram_blob[idx:idx+12]
+        tok = struct.unpack("<H", frame[0:2])[0]
+        raw_float_bytes = bytes((b ^ 0x55) if b != 0x55 else 0x00 for b in frame[2:10])
+        val = struct.unpack("<d", raw_float_bytes)[0]
+        label, desc = token_map.get(tok, (f"TOK_0x{tok:04X}", "Thanh ghi trung gian"))
+        steps.append({
+            "step_num": (idx // 12) + 1,
+            "lcd_line": f"{label} = {val:g}",
+            "description": desc,
+            "raw_frame": frame.hex(" ").upper()
+        })
+    return steps
+
+def build_ast_graphviz(expr_str: str) -> str:
+    import ast, re
+    clean_expr = re.sub(r'(\d)(x)', r'\1*\2', expr_str.replace("^", "**").replace(" ", ""))
+    tree = ast.parse(clean_expr, mode='eval').body
+    lines = ['digraph AST {', '  node [shape=box, style="rounded,filled", fillcolor="#e0fbfc", color="#3d5a80", fontname="monospace"];']
+    counter = [0]
+    def visit(node):
+        nid = f"n{counter[0]}"
+        counter[0] += 1
+        if isinstance(node, ast.BinOp):
+            op_map = {ast.Add: "+", ast.Sub: "-", ast.Mult: "×", ast.Pow: "^", ast.Div: "/"}
+            lines.append(f'  {nid} [label="Op: {op_map.get(type(node.op), type(node.op).__name__)}", fillcolor="#ffd166"];')
+            lines.append(f'  {nid} -> {visit(node.left)};')
+            lines.append(f'  {nid} -> {visit(node.right)};')
+        elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+            lines.append(f'  {nid} [label="Unary: -", fillcolor="#ef476f", fontcolor="white"];')
+            lines.append(f'  {nid} -> {visit(node.operand)};')
+        elif isinstance(node, ast.Name):
+            lines.append(f'  {nid} [label="Var: {node.id}", fillcolor="#06d6a0"];')
+        elif isinstance(node, ast.Constant):
+            lines.append(f'  {nid} [label="Const: {node.value}", fillcolor="#a8dadc"];')
+        return nid
+    visit(tree)
+    lines.append('}')
+    return "\n".join(lines)
+
 VERIFIED_PROFILES = {
     "Casio fx-580VN X (Kiến trúc nX-U8/100 - 20-bit)": {
         "arch": "nX-U8",
