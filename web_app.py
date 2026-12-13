@@ -190,12 +190,12 @@ with col_output:
     
     if st.session_state.get("run_active", True) and input_valid:
         try:
-            stats = GroupedStatisticsEngine(intervals)
+            stats = GroupedStatisticsEngine(intervals) if "MODE 1" in casio_mode else None
             profile = VERIFIED_PROFILES[selected_model]
             
             # Biên dịch gói tin giải từng bước siêu nén (48 Bytes)
             micro_engine = CasioStepMicroEngine(stats)
-            ram_blob = micro_engine.compile_quartile_steps(q=target_q)
+            ram_blob = micro_engine.compile_quartile_steps(q=target_q) if "MODE 1" in casio_mode else CasioStepMicroEngine().compile_quadratic_equation(quad_a, quad_b, quad_c)
             decoded_steps = decode_micro_frames(ram_blob)
             
             cur_step = decoded_steps[st.session_state.step_idx]
@@ -236,15 +236,18 @@ with col_output:
             tab1, tab2, tab3, tab4 = st.tabs(["📊 Toàn bộ kết quả", "🧬 Khung RAM 48B", "⚙️ Dấu vết CPU", "⌨️ Phím bấm ROP"])
             with tab1:
                 m1, m2, m3, m4 = st.columns(4)
-                m1.metric("Cỡ mẫu (N)", stats.n)
-                m2.metric("Trung bình (x̄)", f"{stats.mean():.4f}")
-                m3.metric("Trung vị (Me)", f"{stats.quartile(2):.4f}")
-                m4.metric("Mốt (Mo)", f"{stats.mode():.4f}")
-                chart_df = pd.DataFrame({
-                    "Khoảng lớp": [f"[{iv.lower:g}; {iv.upper:g})" for iv in intervals],
-                    "Tần số (n_i)": [iv.freq for iv in intervals]
-                }).set_index("Khoảng lớp")
-                st.bar_chart(chart_df, height=150)
+                if "MODE 1" not in casio_mode:
+                    for s_item in decoded_steps: st.info(f"**Bước {s_item['step_num']}:** `{s_item['lcd_line']}` — {s_item['description']}")
+                else:
+                    m1.metric("Cỡ mẫu (N)", stats.n)
+                    m2.metric("Trung bình (x̄)", f"{stats.mean():.4f}")
+                    m3.metric("Trung vị (Me)", f"{stats.quartile(2):.4f}")
+                    m4.metric("Mốt (Mo)", f"{stats.mode():.4f}")
+                    chart_df = pd.DataFrame({
+                        "Khoảng lớp": [f"[{iv.lower:g}; {iv.upper:g})" for iv in intervals],
+                        "Tần số (n_i)": [iv.freq for iv in intervals]
+                    }).set_index("Khoảng lớp")
+                    st.bar_chart(chart_df, height=150)
             with tab2:
                 st.dataframe(pd.DataFrame(decoded_steps)[["step_num", "lcd_line", "description", "raw_frame"]], use_container_width=True, hide_index=True)
             with tab3:
