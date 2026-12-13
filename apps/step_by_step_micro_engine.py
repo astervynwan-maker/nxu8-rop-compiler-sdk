@@ -190,6 +190,76 @@ class CasioStepMicroEngine:
         ]
         return ram_blob, step_texts
 
+
+    def compile_ast_integral(self, expr_str: str, lower_a: float = 0.0, upper_b: float = 2.0) -> tuple[bytearray, list[str]]:
+        """Phân tích AST biểu thức đa thức và biên dịch 4 bước tính tích phân xác định vào đúng 48 Bytes RAM."""
+        import ast, re
+        clean_expr = expr_str.replace("^", "**").replace(" ", "")
+        clean_expr = re.sub(r'(\d)(x)', r'\1*\2', clean_expr)
+        
+        tree = ast.parse(clean_expr, mode='eval').body
+        terms = []
+
+        def extract_terms(node, sign=1.0):
+            if isinstance(node, ast.BinOp):
+                if isinstance(node.op, ast.Add):
+                    extract_terms(node.left, sign)
+                    extract_terms(node.right, sign)
+                elif isinstance(node.op, ast.Sub):
+                    extract_terms(node.left, sign)
+                    extract_terms(node.right, -sign)
+                elif isinstance(node.op, ast.Mult):
+                    c = float(ast.literal_eval(node.left)) * sign
+                    if isinstance(node.right, ast.Name):
+                        terms.append((c, 1.0))
+                    elif isinstance(node.right, ast.BinOp) and isinstance(node.right.op, ast.Pow):
+                        p = float(ast.literal_eval(node.right.right))
+                        terms.append((c, p))
+                elif isinstance(node.op, ast.Pow):
+                    p = float(ast.literal_eval(node.right))
+                    terms.append((sign, p))
+            elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+                extract_terms(node.operand, -sign)
+            elif isinstance(node, ast.Name) and node.id == 'x':
+                terms.append((sign, 1.0))
+            elif isinstance(node, ast.Constant):
+                terms.append((float(node.value) * sign, 0.0))
+
+        extract_terms(tree)
+        if not terms:
+            raise ValueError("Chỉ hỗ trợ đa thức dạng a*x^n + b*x + c")
+
+        # Tìm nguyên hàm F(x) từng hạng tử: c * x^p -> (c / (p + 1)) * x^(p + 1)
+        antideriv_terms = [(c / (p + 1.0), p + 1.0) for c, p in terms]
+        
+        def eval_poly(poly_terms, x_val):
+            return sum(c * (x_val ** p) for c, p in poly_terms)
+
+        val_fa = eval_poly(antideriv_terms, lower_a)
+        val_fb = eval_poly(antideriv_terms, upper_b)
+        integral_res = val_fb - val_fa
+
+        f_orig = " + ".join(f"{c:g}x^{int(p)}" if p > 1 else (f"{c:g}x" if p == 1 else f"{c:g}") for c, p in terms).replace("+ -", "- ")
+        F_str = " + ".join(f"{c:g}x^{int(p)}" if p > 1 else (f"{c:g}x" if p == 1 else f"{c:g}") for c, p in antideriv_terms).replace("+ -", "- ")
+
+        ram_blob = bytearray()
+        # Bước 1: Số hạng tử nguyên hàm F(x) (Token 0x4E54 -> 'NT')
+        ram_blob.extend(self._pack_12byte_frame(0x4E54, float(len(antideriv_terms)), is_final=False))
+        # Bước 2: Giá trị nguyên hàm tại cận dưới F(a) (Token 0x4641 -> 'FA')
+        ram_blob.extend(self._pack_12byte_frame(0x4641, val_fa, is_final=False))
+        # Bước 3: Giá trị nguyên hàm tại cận trên F(b) (Token 0x4642 -> 'FB')
+        ram_blob.extend(self._pack_12byte_frame(0x4642, val_fb, is_final=False))
+        # Bước 4: Kết quả tích phân Newton-Leibniz F(b) - F(a) (Token 0x494E -> 'IN')
+        ram_blob.extend(self._pack_12byte_frame(0x494E, integral_res, is_final=True))
+
+        step_texts = [
+            f"Nguyen ham: F(x) = {F_str}",
+            f"Can duoi a={lower_a:g} => F({lower_a:g}) = {val_fa:g}",
+            f"Can tren b={upper_b:g} => F({upper_b:g}) = {val_fb:g}",
+            f"Tich phan I = F({upper_b:g}) - F({lower_a:g}) = {integral_res:g}"
+        ]
+        return ram_blob, step_texts
+
 if __name__ == "__main__":
     sample_data = [
         ClassInterval(10, 20, 5),

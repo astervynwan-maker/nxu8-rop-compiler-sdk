@@ -95,7 +95,11 @@ def decode_micro_frames(ram_blob: bytearray) -> list[dict]:
         0x4153: ("AST Nodes", "Phân tích cây cú pháp trừu tượng đa thức"),
         0x4447: ("Max Degree", "Hạ bậc số mũ theo quy tắc (x^n)' = n*x^(n-1)"),
         0x4630: ("f'(0)", "Rút gọn hệ số tự do của biểu thức đạo hàm"),
-        0x4658: ("f'(x0)", "Tính giá trị đạo hàm tại điểm x0")
+        0x4658: ("f'(x0)", "Tính giá trị đạo hàm tại điểm x0"),
+        0x4E54: ("Nguyen ham F(x)", "Tìm nguyên hàm từng hạng tử qua cây AST"),
+        0x4641: ("F(a)", "Tính giá trị nguyên hàm tại cận dưới a"),
+        0x4642: ("F(b)", "Tính giá trị nguyên hàm tại cận trên b"),
+        0x494E: ("I = F(b) - F(a)", "Áp dụng công thức Newton-Leibniz")
     }
     steps = []
     for idx in range(0, len(ram_blob), 12):
@@ -132,7 +136,7 @@ selected_model = st.selectbox(
 
 casio_mode = st.radio(
     "🎛️ Phím [MODE] - Chọn ứng dụng trên vùng đệm 48 Bytes RAM:",
-    ["MODE 1: Thống kê ghép nhóm", "MODE 2: Phương trình bậc hai", "MODE 3: Hệ PT 2 ẩn (Cramer)", "MODE 4: Đạo hàm AST từng bước"],
+    ["MODE 1: Thống kê", "MODE 2: PT bậc hai", "MODE 3: Hệ PT 2 ẩn", "MODE 4: Đạo hàm AST", "MODE 5: Tích phân AST"],
     horizontal=True,
     key="casio_app_mode"
 )
@@ -236,6 +240,17 @@ with col_input:
         if st.button("🚀 Phân Tích AST & Đạo Hàm Từng Bước", type="primary", use_container_width=True, key="u_run_ast"):
             st.session_state.run_active = True
             st.session_state.step_idx = 0
+    else:
+        st.subheader("1. Nhập hàm dưới dấu tích phân & hai cận [a, b]")
+        int_poly = st.text_input("Biểu thức f(x):", value="3x^2 + 2x + 1", key="ast_int_poly")
+        ic1, ic2 = st.columns(2)
+        int_a = ic1.number_input("Cận dưới a:", value=0.0, step=1.0, key="ast_int_a")
+        int_b = ic2.number_input("Cận trên b:", value=2.0, step=1.0, key="ast_int_b")
+        st.info(f"Tính tích phân: **∫ từ {int_a:g} đến {int_b:g} của ({int_poly}) dx**")
+        input_valid = bool(int_poly.strip())
+        if st.button("🚀 Phân Tích AST & Tính Tích Phân Từng Bước", type="primary", use_container_width=True, key="u_run_int"):
+            st.session_state.run_active = True
+            st.session_state.step_idx = 0
 
 with col_output:
     st.subheader("2. Màn Hình LCD Tương Tác & Kiểm Chứng Firmware")
@@ -254,8 +269,10 @@ with col_output:
                 ram_blob = CasioStepMicroEngine().compile_quadratic_equation(quad_a, quad_b, quad_c)
             elif "MODE 3" in casio_mode:
                 ram_blob = CasioStepMicroEngine().compile_linear_system_2x2(a1, b1, c1, a2, b2, c2)
-            else:
+            elif "MODE 4" in casio_mode:
                 ram_blob, ast_texts = CasioStepMicroEngine().compile_ast_derivative(poly_str, x0_val)
+            else:
+                ram_blob, ast_texts = CasioStepMicroEngine().compile_ast_integral(int_poly, int_a, int_b)
             decoded_steps = decode_micro_frames(ram_blob)
             if ast_texts:
                 for i_s, txt_s in enumerate(ast_texts):

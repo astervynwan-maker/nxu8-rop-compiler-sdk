@@ -35,3 +35,10 @@ def test_emulator_lua_bridge():
     lua_code = CasioEmuLuaBridge.generate_lua_injector("nX-U8", bytes(blob))
     assert "0xD100" in lua_code
     assert "emu.write_ram" in lua_code
+
+def test_mode5_ast_integral():
+    engine = CasioStepMicroEngine()
+    blob, steps = engine.compile_ast_integral("3x^2 + 2x + 1", lower_a=0.0, upper_b=2.0)
+    assert_valid_48b_blob(blob)
+    assert len(steps) == 4
+    assert "14" in steps[-1]
