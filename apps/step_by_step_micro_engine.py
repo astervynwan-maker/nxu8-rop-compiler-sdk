@@ -1,0 +1,65 @@
+import struct
+from apps.grouped_stats import ClassInterval, GroupedStatisticsEngine
+
+class CasioStepMicroEngine:
+    """
+    Động cơ Giải từng bước Siêu nén (Step-by-Step Micro-Engine) cho Casio fx-580VN X / 880BTG.
+    Nén toàn bộ các bước giải toán thành các khung dữ liệu nhị phân 12-byte để chạy trực tiếp
+    trong vùng nhớ RAM giới hạn của máy tính cầm tay.
+    """
+
+    ROM_LABEL_TOKENS = {
+        "STEP_1_CLASS": 0x4331,
+        "STEP_2_CF":    0x4346,
+        "STEP_3_WIDTH": 0x4830,
+        "STEP_4_RES":   0x5245,
+    }
+
+    def __init__(self, stats_engine: GroupedStatisticsEngine):
+        self.stats = stats_engine
+
+    def _pack_casio_float_8b(self, value: float) -> bytes:
+        raw_double = struct.pack("<d", float(value))
+        return bytes((b ^ 0x55) if (b ^ 0x55) != 0x00 else 0x55 for b in raw_double)
+
+    def compile_quartile_steps(self, q: int = 1) -> bytearray:
+        target = (q * self.stats.n) / 4.0
+        cf_prev = 0
+        chosen_interval = self.stats.intervals[0]
+
+        for iv in self.stats.intervals:
+            if cf_prev + iv.freq >= target:
+                chosen_interval = iv
+                break
+            cf_prev += iv.freq
+
+        width = chosen_interval.upper - chosen_interval.lower
+        final_val = self.stats.quartile(q)
+
+        steps_data = [
+            ("STEP_1_CLASS", chosen_interval.lower, 0x0101),
+            ("STEP_2_CF",    float(cf_prev),        0x0201),
+            ("STEP_3_WIDTH", width,                 0x0301),
+            ("STEP_4_RES",   final_val,             0x04FF),
+        ]
+
+        compressed_ram_blob = bytearray()
+        for token_name, num_val, ctrl_flag in steps_data:
+            token_id = self.ROM_LABEL_TOKENS[token_name]
+            float_bytes = self._pack_casio_float_8b(num_val)
+            frame = struct.pack("<H", token_id) + float_bytes + struct.pack("<H", ctrl_flag)
+            compressed_ram_blob.extend(frame)
+
+        return compressed_ram_blob
+
+if __name__ == "__main__":
+    sample_data = [
+        ClassInterval(10, 20, 5),
+        ClassInterval(20, 30, 12),
+        ClassInterval(30, 40, 15),
+        ClassInterval(40, 50, 8),
+    ]
+    engine = GroupedStatisticsEngine(sample_data)
+    micro_compiler = CasioStepMicroEngine(engine)
+    ram_payload = micro_compiler.compile_quartile_steps(q=1)
+    print(f"Dung lượng RAM tiêu thụ: {len(ram_payload)} Bytes | Hex: {ram_payload.hex(' ').upper()}")

@@ -29,3 +29,4 @@ jobs:
           PYTHONPATH=. python frontend/formula_compiler.py
           PYTHONPATH=. python build.py
 
+          PYTHONPATH=. python apps/step_by_step_micro_engine.py
