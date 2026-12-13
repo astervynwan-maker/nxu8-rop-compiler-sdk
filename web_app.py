@@ -106,12 +106,14 @@ VERIFIED_PROFILES = {
         "arch": "nX-U8",
         "short_name": "fx-580VN X",
         "ram_base": 0xD100,
+        "hook_addr": 0x13B9A,
         "map": {"POP_ER0": 0x13B9A, "POP_ER2": 0x13C02, "ST_ER0_ER2": 0x14010, "RT": 0x13B9C}
     },
     "Casio fx-880BTG (Kiến trúc nX-U16 - 24-bit)": {
         "arch": "nX-U16",
         "short_name": "fx-880BTG",
         "ram_base": 0xE200,
+        "hook_addr": 0x24A10,
         "map": {"POP_ER0": 0x24A10, "POP_ER2": 0x24A88, "ST_ER0_ER2": 0x25104, "RT": 0x24A12}
     }
 }
