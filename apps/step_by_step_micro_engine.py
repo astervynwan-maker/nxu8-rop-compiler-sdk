@@ -395,6 +395,38 @@ class CasioStepMicroEngine:
 
         return ram_blob, step_texts
 
+
+    def compile_complex_demoivre(self, real_a: float, imag_b: float, power_n: int = 3) -> tuple[bytearray, list[str]]:
+        """Biên dịch 4 bước phân tích Số phức & Công thức De Moivre z^n vào đúng 48 Bytes RAM."""
+        r = math.hypot(real_a, imag_b)
+        if r == 0:
+            raise ValueError("Số phức z = 0 không có dạng lượng giác chuẩn!")
+        phi_rad = math.atan2(imag_b, real_a)
+        phi_deg = math.degrees(phi_rad)
+        
+        r_pow = r ** power_n
+        phi_n_rad = phi_rad * power_n
+        res_re = r_pow * math.cos(phi_n_rad)
+        res_im = r_pow * math.sin(phi_n_rad)
+
+        ram_blob = bytearray()
+        # Bước 1: Môđun r = sqrt(a^2 + b^2) (Token 0x4D44 -> 'MD')
+        ram_blob.extend(self._pack_12byte_frame(0x4D44, r, is_final=False))
+        # Bước 2: Acgumen phi (độ) (Token 0x4152 -> 'AR')
+        ram_blob.extend(self._pack_12byte_frame(0x4152, phi_deg, is_final=False))
+        # Bước 3: Phần thực của z^n theo De Moivre (Token 0x5A52 -> 'ZR')
+        ram_blob.extend(self._pack_12byte_frame(0x5A52, res_re, is_final=False))
+        # Bước 4: Phần ảo của z^n theo De Moivre (Token 0x5A49 -> 'ZI')
+        ram_blob.extend(self._pack_12byte_frame(0x5A49, res_im, is_final=True))
+
+        step_texts = [
+            f"Modun: r = sqrt({real_a:g}^2 + {imag_b:g}^2) = {r:.5g}",
+            f"Acgumen: phi = {phi_deg:.4g} deg ({phi_rad:.4g} rad)",
+            f"De Moivre: z^{power_n} = {r_pow:.4g}(cos {phi_deg*power_n:.4g} + i.sin {phi_deg*power_n:.4g})",
+            f"Ket qua z^{power_n} = {res_re:.5g} + ({res_im:.5g})i"
+        ]
+        return ram_blob, step_texts
+
 if __name__ == "__main__":
     sample_data = [
         ClassInterval(10, 20, 5),

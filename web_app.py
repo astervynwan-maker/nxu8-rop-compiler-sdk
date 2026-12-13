@@ -144,7 +144,11 @@ def decode_micro_frames(ram_blob: bytearray) -> list[dict]:
         0x4E31: ("Newton Step 1", "Vòng lặp tiếp tuyến Newton-Raphson lần 1"),
         0x4E32: ("Newton Step 2", "Vòng lặp tiếp tuyến Newton-Raphson lần 2"),
         0x4E33: ("Newton Step 3", "Vòng lặp tiếp tuyến Newton-Raphson lần 3"),
-        0x4E34: ("Newton Root x*", "Nghiệm xấp xỉ hội tụ sau 4 bước lặp")
+        0x4E34: ("Newton Root x*", "Nghiệm xấp xỉ hội tụ sau 4 bước lặp"),
+        0x4D44: ("Modun r = |z|", "Tính độ dài môđun của số phức z = a + bi"),
+        0x4152: ("Arg(z) [deg]", "Tính góc acgumen phi của số phức"),
+        0x5A52: ("Re(z^n)", "Tính phần thực r^n * cos(n*phi)"),
+        0x5A49: ("Im(z^n)", "Tính phần ảo r^n * sin(n*phi)")
     }
     steps = []
     for idx in range(0, len(ram_blob), 12):
@@ -187,7 +191,7 @@ selected_model = st.selectbox(
 
 casio_mode = st.radio(
     "🎛️ Phím [MODE] - Chọn ứng dụng trên vùng đệm 48 Bytes RAM:",
-    ["MODE 1: Thống kê", "MODE 2: PT bậc hai", "MODE 3: Hệ PT 2 ẩn", "MODE 4: Đạo hàm AST", "MODE 5: Tích phân AST", "MODE 6: Hàm hợp Số Kép", "MODE 7: Giải PT Newton"],
+    ["MODE 1: Thống kê", "MODE 2: PT bậc hai", "MODE 3: Hệ PT 2 ẩn", "MODE 4: Đạo hàm AST", "MODE 5: Tích phân AST", "MODE 6: Hàm hợp Số Kép", "MODE 7: Giải PT Newton", "MODE 8: Số phức De Moivre"],
     horizontal=True,
     key="casio_app_mode"
 )
@@ -330,6 +334,20 @@ with col_input:
         if st.button("🚀 Chạy Hội Tụ Newton-Raphson (48B RAM)", type="primary", use_container_width=True, key="u_run_nr"):
             st.session_state.run_active = True
             st.session_state.step_idx = 0
+    else:
+        st.subheader("1. Nhập số phức z = a + bi & lũy thừa bậc n")
+        zc1, zc2, zc3 = st.columns(3)
+        z_re = zc1.number_input("Phần thực a:", value=1.0, step=1.0, key="z_re")
+        z_im = zc2.number_input("Phần ảo b:", value=1.0, step=1.0, key="z_im")
+        z_pow = zc3.number_input("Số mũ n:", min_value=1, max_value=12, value=4, step=1, key="z_pow")
+        st.info(f"Phân tích lượng giác & tính **z^{int(z_pow)}** với **z = {z_re:g} + ({z_im:g})i**")
+        input_valid = (z_re != 0 or z_im != 0)
+        if not input_valid:
+            st.error("❌ Số phức z phải khác 0!")
+        if st.button("🚀 Chạy Phân Tích Số Phức De Moivre (48B RAM)", type="primary", use_container_width=True, key="u_run_z"):
+            if input_valid:
+                st.session_state.run_active = True
+                st.session_state.step_idx = 0
 
 with col_output:
     st.subheader("2. Màn Hình LCD Tương Tác & Kiểm Chứng Firmware")
@@ -354,8 +372,10 @@ with col_output:
                 ram_blob, ast_texts = CasioStepMicroEngine().compile_ast_integral(int_poly, int_a, int_b)
             elif "MODE 6" in casio_mode:
                 ram_blob, ast_texts = CasioStepMicroEngine().compile_dual_autodiff(dual_expr, dual_x0)
-            else:
+            elif "MODE 7" in casio_mode:
                 ram_blob, ast_texts = CasioStepMicroEngine().compile_newton_raphson(nr_expr, nr_x0)
+            else:
+                ram_blob, ast_texts = CasioStepMicroEngine().compile_complex_demoivre(z_re, z_im, int(z_pow))
             decoded_steps = decode_micro_frames(ram_blob)
             if ast_texts:
                 for i_s, txt_s in enumerate(ast_texts):
