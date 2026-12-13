@@ -5,6 +5,10 @@ class BadByteError(ValueError):
     pass
 
 class MultiTargetROPBackend:
+    def __init__(self, arch: str = "nX-U8", gadget_map: dict | None = None):
+        self.arch = arch
+        self.gadget_map = gadget_map or {}
+
     def emit_pointer(self, addr: int) -> bytes:
         import struct
         raw = struct.pack("<I", addr)[:3]
