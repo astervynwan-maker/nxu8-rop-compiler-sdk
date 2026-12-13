@@ -1,0 +1,31 @@
+name: Auto Build & Publish Casio Micro-OS Release
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies & Run Tests
+        run: |
+          pip install -r requirements.txt
+          pytest -v
+      - name: Compile Sample 48B Payloads for nX-U8 & nX-U16
+        run: |
+          mkdir -p dist
+          python3 cli_app.py --mode quad --out dist/casio_mode2_quad_48b.bin
+          python3 cli_app.py --mode ast --out dist/casio_mode4_ast_48b.bin
+      - name: Attach Artifacts to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.bin
+          generate_release_notes: true
