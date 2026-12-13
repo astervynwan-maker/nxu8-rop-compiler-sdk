@@ -5,6 +5,13 @@ class BadByteError(ValueError):
     pass
 
 class MultiTargetROPBackend:
+    def emit_pointer(self, addr: int) -> bytes:
+        import struct
+        raw = struct.pack("<I", addr)[:3]
+        if 0x00 in raw:
+            raise BadByteError(f"Địa chỉ 0x{addr:05X} chứa ký tự null 0x00!")
+        return raw
+
     """
     Bộ sinh mã đích (ROP Backend) chuyển đổi lệnh trung gian (IR)
     thành chuỗi byte thực thi trên kiến trúc nX-U8 (580VN X) và nX-U16 (880BTG).
@@ -88,10 +95,3 @@ if __name__ == "__main__":
     backend = MultiTargetROPBackend("nX-U8", mock_580_map)
     rop_bytes = backend.compile_instructions(clean_ir, validate=True)
     print(f"Chuỗi ROP sạch byte cấm ({len(rop_bytes)} bytes): {rop_bytes.hex(' ').upper()}")
-
-    def emit_pointer(self, addr: int) -> bytes:
-        import struct
-        raw = struct.pack("<I", addr)[:3]
-        if 0x00 in raw:
-            raise BadByteError(f"Địa chỉ 0x{addr:05X} chứa ký tự null 0x00!")
-        return raw
