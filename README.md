@@ -87,3 +87,11 @@ streamlit run web_app.py
 ## 🏆 Phiên Bản Hoàn Thiện v3.0.0 (Classroom Presentation & Worksheet Suite)
 * **Auto-Play Classroom Mode:** Tự động trình chiếu từng bước biến đổi trên màn hình LCD Casio theo nhịp thời gian tùy chỉnh (`1s - 3s`), tối ưu cho giảng dạy trên lớp.
 * **Printable Worksheet Exporter:** Xuất trọn bộ đề bài, phân tích từng bước sư phạm, mã Hex 12-byte và bảng điểm tự luyện ra tệp Markdown (`.md`) sẵn sàng in ấn.
+
+---
+
+## 🌐 Triển Khai Trực Tuyến (Streamlit Community Cloud - v3.1.0)
+Kho lưu trữ đã được cấu hình sẵn `packages.txt` (Graphviz engine) và `.streamlit/config.toml` để xuất bản thành ứng dụng web công khai miễn phí:
+1. Truy cập **[share.streamlit.io](https://streamlit.io)** và đăng nhập bằng tài khoản GitHub **`astervynwan-maker`**.
+2. Chọn repository **`nxu8-rop-compiler-sdk`**, nhánh **`main`**, tệp chính **`web_app.py`**.
+3. Nhấn **Deploy!** để nhận đường dẫn web chia sẻ trực tiếp cho học sinh và giáo viên.
