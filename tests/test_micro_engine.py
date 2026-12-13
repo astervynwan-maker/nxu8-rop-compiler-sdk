@@ -1,0 +1,29 @@
+from apps.grouped_stats import ClassInterval, GroupedStatisticsEngine
+from apps.step_by_step_micro_engine import CasioStepMicroEngine
+
+def assert_valid_48b_blob(blob: bytearray):
+    assert len(blob) == 48, f"Kỳ vọng 48 Bytes nhưng nhận được {len(blob)} Bytes"
+    assert blob.count(0x00) == 0, "Phát hiện Bad-Byte 0x00 trong chuỗi RAM đã mã hóa!"
+
+def test_mode1_grouped_stats():
+    data = [ClassInterval(10, 20, 5), ClassInterval(20, 30, 12), ClassInterval(30, 40, 15)]
+    blob = CasioStepMicroEngine(GroupedStatisticsEngine(data)).compile_quartile_steps(q=1)
+    assert_valid_48b_blob(blob)
+
+def test_mode2_quadratic():
+    engine = CasioStepMicroEngine()
+    assert_valid_48b_blob(engine.compile_quadratic_equation(1, -5, 6))  # Delta > 0
+    assert_valid_48b_blob(engine.compile_quadratic_equation(1, -4, 4))  # Delta == 0
+    assert_valid_48b_blob(engine.compile_quadratic_equation(1, 2, 5))   # Delta < 0
+
+def test_mode3_cramer_2x2():
+    engine = CasioStepMicroEngine()
+    assert_valid_48b_blob(engine.compile_linear_system_2x2(2, 1, 5, 1, -1, 1))
+    assert_valid_48b_blob(engine.compile_linear_system_2x2(1, 2, 3, 2, 4, 6))  # D == 0
+
+def test_mode4_ast_derivative():
+    engine = CasioStepMicroEngine()
+    blob, steps = engine.compile_ast_derivative("3x^3 - 5x^2 + 4x - 7", x0=2.0)
+    assert_valid_48b_blob(blob)
+    assert len(steps) == 4
+    assert "20" in steps[-1]

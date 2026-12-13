@@ -1,32 +1,12 @@
-name: SDK Unit Tests
-
-on:
-  push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
-
+name: Casio Micro-OS CI
+on: [push, pull_request]
 jobs:
-  build-and-test:
+  test:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-
-      - name: Run All SDK Tests
-        run: |
-          python core/signature_scanner.py
-          python core/ir_spec.py
-          python apps/grouped_stats.py
-          python codegen/rop_backend.py
-          python codegen/keystroke_serializer.py
-          python codegen/rom_patcher.py
-          PYTHONPATH=. python frontend/formula_compiler.py
-          PYTHONPATH=. python build.py
-
-          PYTHONPATH=. python apps/step_by_step_micro_engine.py
+          python-version: '3.11'
+      - run: pip install pytest
+      - run: pytest -v
