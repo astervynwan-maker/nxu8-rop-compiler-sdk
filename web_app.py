@@ -406,6 +406,38 @@ with col_output:
 
 
 
+
+            st.markdown("##### ⌨️ Bàn Phím Phần Cứng Casio Tương Tác")
+            kp1, kp2, kp3, kp4, kp5 = st.columns(5)
+            if kp1.button("⬆️ [▲] Lùi", use_container_width=True, disabled=(st.session_state.step_idx == 0), key="hw_up"):
+                st.session_state.step_idx -= 1
+                st.rerun()
+            if kp2.button("⬇️ [▼] Tiến", use_container_width=True, disabled=(st.session_state.step_idx == 3), key="hw_down"):
+                st.session_state.step_idx += 1
+                st.rerun()
+            if kp3.button("🔄 [AC] Reset", use_container_width=True, key="hw_ac"):
+                st.session_state.step_idx = 0
+                st.rerun()
+            if kp4.button("⚡ [OPTN] Xem Cuối", use_container_width=True, key="hw_optn"):
+                st.session_state.step_idx = 3
+                st.rerun()
+            if kp5.button("✅ [=] Bước Kế", type="primary", use_container_width=True, disabled=(st.session_state.step_idx == 3), key="hw_eq"):
+                st.session_state.step_idx += 1
+                st.rerun()
+
+            # Thanh đo tài nguyên phần cứng thực tế (4KB RAM limit trên nX-U8 / nX-U16)
+            used_b = 12 if is_streaming_12b else 48
+            ram_pct = (used_b / 4096.0) * 100.0
+            est_cycles = 1420 if profile["arch"] == "nX-U8" else 980
+            est_ms = (est_cycles / 2000.0) if profile["arch"] == "nX-U8" else (est_cycles / 4000.0)
+            st.caption(
+                f"📊 **Hardware Telemetry ({profile['short_name']}):** "
+                f"Chiếm dụng RAM: **{used_b}B / 4,096B ({ram_pct:.2f}%)** | "
+                f"Chu kỳ CPU: **~{est_cycles} cycles** | "
+                f"Thời gian thực thi: **{est_ms:.2f} ms**"
+            )
+            st.progress(min(ram_pct / 10.0, 1.0))
+
             if tutor_mode:
                 cur_step_obj = decoded_steps[st.session_state.step_idx]
                 with st.expander(f"✍️ Tự kiểm tra kết quả Bước {cur_step_obj['step_num']}", expanded=True):

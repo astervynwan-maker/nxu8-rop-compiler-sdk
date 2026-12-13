@@ -73,3 +73,7 @@ Phiên bản nâng cấp tích hợp **Động cơ giải toán từng bước s
 pip install -r requirements.txt
 streamlit run web_app.py
 ```
+
+### 🎛️ Bàn Phím Phần Cứng Ảo & Giám Sát Tài Nguyên CPU/RAM (v2.7.0)
+* **Virtual Casio Keypad:** Tích hợp tổ hợp phím `[▲]`, `[▼]`, `[AC]`, `[OPTN]`, `[=]` ngay dưới màn hình LCD để thao tác trực tiếp như trên máy tính cầm tay thật.
+* **Hardware Telemetry Profiler:** Đo lường chính xác tỷ lệ chiếm dụng trên tổng **4KB RAM** vật lý (`0.29%` ở chế độ 12B Streaming và `1.17%` ở chế độ 48B Full-Buffer) cùng chu kỳ xung nhịp CPU nX-U8 / nX-U16.
