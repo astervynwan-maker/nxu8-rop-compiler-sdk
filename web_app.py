@@ -594,6 +594,7 @@ with col_output:
         except BadByteError as e:
             st.error(f"❌ Hệ thống bảo vệ đã chặn chuỗi lỗi: {e}")
         except Exception as e:
+            st.exception(e)
             st.error(f"⚠️ Lỗi xử lý dữ liệu: {e}")
 
 
