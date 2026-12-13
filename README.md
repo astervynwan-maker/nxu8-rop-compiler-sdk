@@ -45,3 +45,14 @@ python cli_app.py
 - [x] **Phase 2:** 16-opcode Intermediate Representation (IR) & AST Formula Frontend.
 - [x] **Phase 3:** O(k) Grouped Statistics engine & 20-bit/32-bit Null-Byte-Free ROP Backend.
 - [x] **Phase 4:** Trampoline Firmware Patcher with Checksum Self-Healing & Live Web Sandbox (`casio-rop-studio.streamlit.app`).
+
+
+## 🧩 Kiến Trúc Multi-Mode Micro-OS (48 Bytes RAM)
+
+Phiên bản nâng cấp tích hợp **Động cơ giải toán từng bước siêu nén (`CasioStepMicroEngine`)**, cho phép chạy đa dạng các chuyên đề toán phổ thông trên cùng một vùng đệm cố định **48 Bytes RAM** của máy tính Casio fx-580VN X (nX-U8) và fx-880BTG (nX-U16):
+
+* **Cấu trúc khung dữ liệu 12-Byte (Micro-Frame):** `[2B Token ID] + [8B Float mã hóa XOR-0x55 chống Bad-Byte] + [2B Control Flag]`
+* **Các chế độ tích hợp sẵn (`Phím [MODE]`):**
+  * **MODE 1:** Thống kê ghép nhóm — Nội suy tứ phân vị ($Q_1, Q_2, Q_3$) từng bước.
+  * **MODE 2:** Giải phương trình bậc hai ($ax^2 + bx + c = 0$) — Phân tích $\Delta, \sqrt{\Delta}, x_1, x_2$ (hỗ trợ cả nghiệm kép và nghiệm phức).
+  * **MODE 3:** Giải hệ phương trình bậc nhất 2 ẩn — Tính định thức Cramer ($D, D_x, x, y$) từng bước.

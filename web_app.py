@@ -87,7 +87,10 @@ def decode_micro_frames(ram_blob: bytearray) -> list[dict]:
         0x5830: ("x1 = x2 = -b / 2a", "Delta = 0 => Phương trình có nghiệm kép"),
         0x4E4F: ("Delta < 0", "Phương trình vô nghiệm trên tập số thực"),
         0x5250: ("Re(x) = -b / 2a", "Tính phần thực của nghiệm phức"),
-        0x4950: ("Im(x) = sqrt(|D|)/2a", "Tính hệ số phần ảo (+/- i) của nghiệm phức")
+        0x4950: ("Im(x) = sqrt(|D|)/2a", "Tính hệ số phần ảo (+/- i) của nghiệm phức"),
+        0x4430: ("D = a1*b2 - a2*b1", "Tính định thức chính D của hệ phương trình"),
+        0x4458: ("Dx = c1*b2 - c2*b1", "Tính định thức Dx theo cột hệ số tự do"),
+        0x5931: ("y = Dy / D", "Tính nghiệm y từ định thức Dy và D")
     }
     steps = []
     for idx in range(0, len(ram_blob), 12):
@@ -124,7 +127,7 @@ selected_model = st.selectbox(
 
 casio_mode = st.radio(
     "🎛️ Phím [MODE] - Chọn ứng dụng trên vùng đệm 48 Bytes RAM:",
-    ["MODE 1: Thống kê ghép nhóm (Tứ phân vị Q1, Q2, Q3)", "MODE 2: Giải phương trình bậc hai (ax² + bx + c = 0)"],
+    ["MODE 1: Thống kê ghép nhóm (Tứ phân vị)", "MODE 2: Phương trình bậc hai", "MODE 3: Hệ PT bậc nhất 2 ẩn (Cramer)"],
     horizontal=True,
     key="casio_app_mode"
 )
@@ -184,6 +187,22 @@ with col_input:
             if input_valid:
                 st.session_state.run_active = True
                 st.session_state.step_idx = 0
+    else:
+        st.subheader("1. Nhập hệ phương trình bậc nhất 2 ẩn")
+        st.caption("Dạng chuẩn: a₁x + b₁y = c₁  và  a₂x + b₂y = c₂")
+        r1c1, r1c2, r1c3 = st.columns(3)
+        a1 = r1c1.number_input("a₁", value=2.0, step=1.0, key="sys_a1")
+        b1 = r1c2.number_input("b₁", value=1.0, step=1.0, key="sys_b1")
+        c1 = r1c3.number_input("c₁", value=5.0, step=1.0, key="sys_c1")
+        r2c1, r2c2, r2c3 = st.columns(3)
+        a2 = r2c1.number_input("a₂", value=1.0, step=1.0, key="sys_a2")
+        b2 = r2c2.number_input("b₂", value=-1.0, step=1.0, key="sys_b2")
+        c2 = r2c3.number_input("c₂", value=1.0, step=1.0, key="sys_c2")
+        st.info(f"Hệ PT: **{a1:g}x + ({b1:g})y = {c1:g}**  |  **{a2:g}x + ({b2:g})y = {c2:g}**")
+        input_valid = True
+        if st.button("🚀 Giải Hệ PT Từng Bước (Cramer)", type="primary", use_container_width=True, key="u_run_sys"):
+            st.session_state.run_active = True
+            st.session_state.step_idx = 0
 
 with col_output:
     st.subheader("2. Màn Hình LCD Tương Tác & Kiểm Chứng Firmware")
@@ -195,7 +214,7 @@ with col_output:
             
             # Biên dịch gói tin giải từng bước siêu nén (48 Bytes)
             micro_engine = CasioStepMicroEngine(stats)
-            ram_blob = micro_engine.compile_quartile_steps(q=target_q) if "MODE 1" in casio_mode else CasioStepMicroEngine().compile_quadratic_equation(quad_a, quad_b, quad_c)
+            ram_blob = micro_engine.compile_quartile_steps(q=target_q) if "MODE 1" in casio_mode else (CasioStepMicroEngine().compile_quadratic_equation(quad_a, quad_b, quad_c) if "MODE 2" in casio_mode else CasioStepMicroEngine().compile_linear_system_2x2(a1, b1, c1, a2, b2, c2))
             decoded_steps = decode_micro_frames(ram_blob)
             
             cur_step = decoded_steps[st.session_state.step_idx]

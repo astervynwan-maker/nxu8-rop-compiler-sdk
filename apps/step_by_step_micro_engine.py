@@ -92,6 +92,33 @@ class CasioStepMicroEngine:
 
         return ram_blob
 
+
+    def compile_linear_system_2x2(self, a1: float, b1: float, c1: float, a2: float, b2: float, c2: float) -> bytearray:
+        """Biên dịch 4 bước giải hệ PT bậc nhất 2 ẩn (Quy tắc Cramer) vào đúng 48 Bytes RAM."""
+        ram_blob = bytearray()
+        d = a1 * b2 - a2 * b1
+        dx = c1 * b2 - c2 * b1
+        dy = a1 * c2 - a2 * c1
+
+        # Bước 1: Định thức chính D (Token: 0x4430)
+        ram_blob.extend(self._pack_12byte_frame(0x4430, d, is_final=False))
+        # Bước 2: Định thức Dx (Token: 0x4458)
+        ram_blob.extend(self._pack_12byte_frame(0x4458, dx, is_final=False))
+
+        if d != 0:
+            x = dx / d
+            y = dy / d
+            # Bước 3: Nghiệm x = Dx / D (Token: 0x5831)
+            ram_blob.extend(self._pack_12byte_frame(0x5831, x, is_final=False))
+            # Bước 4: Nghiệm y = Dy / D (Token: 0x5931)
+            ram_blob.extend(self._pack_12byte_frame(0x5931, y, is_final=True))
+        else:
+            # D = 0: Vô nghiệm hoặc vô số nghiệm (Token: 0x4E4F)
+            ram_blob.extend(self._pack_12byte_frame(0x4E4F, dy, is_final=False))
+            ram_blob.extend(self._pack_12byte_frame(0x4E4F, 0.0, is_final=True))
+
+        return ram_blob
+
 if __name__ == "__main__":
     sample_data = [
         ClassInterval(10, 20, 5),
