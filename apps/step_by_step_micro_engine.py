@@ -427,6 +427,42 @@ class CasioStepMicroEngine:
         ]
         return ram_blob, step_texts
 
+
+    def compile_matrix_2x2(self, m11: float, m12: float, m21: float, m22: float) -> tuple[bytearray, list[str]]:
+        """Biên dịch 4 bước tính Định thức & Ma trận nghịch đảo 2x2 vào đúng 48 Bytes RAM."""
+        det = m11 * m22 - m12 * m21
+        ram_blob = bytearray()
+        
+        # Bước 1: Định thức det(A) = ad - bc (Token 0x444D -> 'DM')
+        ram_blob.extend(self._pack_12byte_frame(0x444D, det, is_final=False))
+
+        if det != 0:
+            inv11, inv12 = m22 / det, -m12 / det
+            inv21, inv22 = -m21 / det, m11 / det
+            # Bước 2: Phần tử đầu ma trận nghịch đảo A^-1[1,1] (Token 0x4931 -> 'I1')
+            ram_blob.extend(self._pack_12byte_frame(0x4931, inv11, is_final=False))
+            # Bước 3: Phần tử [1,2] của A^-1 (Token 0x4932 -> 'I2')
+            ram_blob.extend(self._pack_12byte_frame(0x4932, inv12, is_final=False))
+            # Bước 4: Phần tử [2,2] của A^-1 (Token 0x4934 -> 'I4')
+            ram_blob.extend(self._pack_12byte_frame(0x4934, inv22, is_final=True))
+            step_texts = [
+                f"Dinh thuc: det(A) = ({m11:g}*{m22:g}) - ({m12:g}*{m21:g}) = {det:g}",
+                f"Phu hop: adj(A) = [[{m22:g}, {-m12:g}], [{-m21:g}, {m11:g}]]",
+                f"Hang 1 A^-1: [{inv11:.4g}, {inv12:.4g}]",
+                f"Hang 2 A^-1: [{inv21:.4g}, {inv22:.4g}]"
+            ]
+        else:
+            ram_blob.extend(self._pack_12byte_frame(0x4E4F, 0.0, is_final=False))
+            ram_blob.extend(self._pack_12byte_frame(0x4E4F, 0.0, is_final=False))
+            ram_blob.extend(self._pack_12byte_frame(0x4E4F, 0.0, is_final=True))
+            step_texts = [
+                f"Dinh thuc: det(A) = 0",
+                "Ma tran suy bien (Singular Matrix)",
+                "Khong ton tai ma tran nghich dao A^-1",
+                "Ket thuc kiem tra: det(A) = 0"
+            ]
+        return ram_blob, step_texts
+
 if __name__ == "__main__":
     sample_data = [
         ClassInterval(10, 20, 5),

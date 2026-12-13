@@ -148,7 +148,11 @@ def decode_micro_frames(ram_blob: bytearray) -> list[dict]:
         0x4D44: ("Modun r = |z|", "Tính độ dài môđun của số phức z = a + bi"),
         0x4152: ("Arg(z) [deg]", "Tính góc acgumen phi của số phức"),
         0x5A52: ("Re(z^n)", "Tính phần thực r^n * cos(n*phi)"),
-        0x5A49: ("Im(z^n)", "Tính phần ảo r^n * sin(n*phi)")
+        0x5A49: ("Im(z^n)", "Tính phần ảo r^n * sin(n*phi)"),
+        0x444D: ("det(A) = ad - bc", "Tính định thức ma trận vuông cấp 2"),
+        0x4931: ("A^-1 [1,1]", "Tính phần tử hàng 1 cột 1 ma trận nghịch đảo"),
+        0x4932: ("A^-1 [1,2]", "Tính phần tử hàng 1 cột 2 ma trận nghịch đảo"),
+        0x4934: ("A^-1 [2,2]", "Tính phần tử hàng 2 cột 2 ma trận nghịch đảo")
     }
     steps = []
     for idx in range(0, len(ram_blob), 12):
@@ -191,7 +195,7 @@ selected_model = st.selectbox(
 
 casio_mode = st.radio(
     "🎛️ Phím [MODE] - Chọn ứng dụng trên vùng đệm 48 Bytes RAM:",
-    ["MODE 1: Thống kê", "MODE 2: PT bậc hai", "MODE 3: Hệ PT 2 ẩn", "MODE 4: Đạo hàm AST", "MODE 5: Tích phân AST", "MODE 6: Hàm hợp Số Kép", "MODE 7: Giải PT Newton", "MODE 8: Số phức De Moivre"],
+    ["MODE 1: Thống kê", "MODE 2: PT bậc hai", "MODE 3: Hệ PT 2 ẩn", "MODE 4: Đạo hàm AST", "MODE 5: Tích phân AST", "MODE 6: Hàm hợp Số Kép", "MODE 7: Giải PT Newton", "MODE 8: Số phức De Moivre", "MODE 9: Ma trận 2x2"],
     horizontal=True,
     key="casio_app_mode"
 )
@@ -348,6 +352,19 @@ with col_input:
             if input_valid:
                 st.session_state.run_active = True
                 st.session_state.step_idx = 0
+    else:
+        st.subheader("1. Nhập ma trận vuông cấp 2: A = [[a, b], [c, d]]")
+        mc1, mc2 = st.columns(2)
+        m11 = mc1.number_input("Phần tử a [1,1]:", value=4.0, step=1.0, key="mat_11")
+        m12 = mc2.number_input("Phần tử b [1,2]:", value=7.0, step=1.0, key="mat_12")
+        mc3, mc4 = st.columns(2)
+        m21 = mc3.number_input("Phần tử c [2,1]:", value=2.0, step=1.0, key="mat_21")
+        m22 = mc4.number_input("Phần tử d [2,2]:", value=6.0, step=1.0, key="mat_22")
+        st.info(f"Ma trận A = **[[{m11:g}, {m12:g}], [{m21:g}, {m22:g}]]**")
+        input_valid = True
+        if st.button("🚀 Tính Định Thức & Ma Trận Nghịch Đảo (48B RAM)", type="primary", use_container_width=True, key="u_run_mat"):
+            st.session_state.run_active = True
+            st.session_state.step_idx = 0
 
 with col_output:
     st.subheader("2. Màn Hình LCD Tương Tác & Kiểm Chứng Firmware")
@@ -374,8 +391,10 @@ with col_output:
                 ram_blob, ast_texts = CasioStepMicroEngine().compile_dual_autodiff(dual_expr, dual_x0)
             elif "MODE 7" in casio_mode:
                 ram_blob, ast_texts = CasioStepMicroEngine().compile_newton_raphson(nr_expr, nr_x0)
-            else:
+            elif "MODE 8" in casio_mode:
                 ram_blob, ast_texts = CasioStepMicroEngine().compile_complex_demoivre(z_re, z_im, int(z_pow))
+            else:
+                ram_blob, ast_texts = CasioStepMicroEngine().compile_matrix_2x2(m11, m12, m21, m22)
             decoded_steps = decode_micro_frames(ram_blob)
             if ast_texts:
                 for i_s, txt_s in enumerate(ast_texts):
