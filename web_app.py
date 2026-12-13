@@ -455,6 +455,13 @@ with col_output:
             )
             st.progress(min(ram_pct / 10.0, 1.0))
 
+            ap1, ap2 = st.columns([1.2, 1])
+            with ap1:
+                auto_play = st.checkbox("▶️ Trình chiếu tự động từng bước (Auto-Play)", value=False, key="hw_autoplay")
+            with ap2:
+                ap_delay = st.select_slider("Tốc độ chuyển bước (giây):", options=[1.0, 2.0, 3.0], value=2.0, key="hw_ap_delay")
+
+
             if tutor_mode:
                 cur_step_obj = decoded_steps[st.session_state.step_idx]
                 with st.expander(f"✍️ Tự kiểm tra kết quả Bước {cur_step_obj['step_num']}", expanded=True):
@@ -555,6 +562,30 @@ with col_output:
                 mime="text/x-c",
                 use_container_width=True
             )
+
+
+            worksheet_md = f"""# PHIẾU LUYỆN TẬP & PHÂN TÍCH LỜI GIẢI CASIO MICRO-OS (v3.0.0)
+- **Phần cứng mục tiêu:** {profile['short_name']} ({profile['arch']})
+- **Chuyên đề:** {casio_mode}
+- **Dung lượng RAM sử dụng:** {used_b} Bytes ({'12B Streaming' if is_streaming_12b else '48B Full-Buffer'})
+- **Điểm tự luyện (Tutor Score):** {st.session_state.practice_score} điểm
+
+## Diễn biến giải từng bước trên màn hình LCD
+""" + "\n".join([f"### Bước {s['step_num']}: `{s['lcd_line']}`\n- **Giải thích bản chất:** {s['description']}\n- **Khung RAM 12-Byte (XOR-0x55):** `{s['raw_frame']}`\n" for s in decoded_steps])
+
+            st.download_button(
+                label="📑 Xuất Phiếu Bài Tập & Lời Giải Chuẩn In Ấn (.md)",
+                data=worksheet_md,
+                file_name="phieu_luyen_tap_casio_v3.md",
+                mime="text/markdown",
+                use_container_width=True
+            )
+
+            if auto_play and st.session_state.step_idx < 3:
+                import time
+                time.sleep(ap_delay)
+                st.session_state.step_idx += 1
+                st.rerun()
 
         except BadByteError as e:
             st.error(f"❌ Hệ thống bảo vệ đã chặn chuỗi lỗi: {e}")

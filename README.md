@@ -81,3 +81,9 @@ streamlit run web_app.py
 ### 🎓 Trợ Lý Sinh Đề Ngẫu Nhiên & Chấm Điểm Tự Động (v2.9.0)
 * **Smart Problem Generator:** Tự động khởi tạo đề luyện tập có nghiệm chuẩn xác cho tất cả các chuyên đề (Đại số, Giải tích AST, Số Kép, Phương pháp số) và biên dịch thẳng vào vùng đệm 48B/12B RAM.
 * **Interactive Tutor Scoreboard:** Theo dõi điểm số tự luyện của học sinh theo từng bước giải trên màn hình giả lập Casio.
+
+---
+
+## 🏆 Phiên Bản Hoàn Thiện v3.0.0 (Classroom Presentation & Worksheet Suite)
+* **Auto-Play Classroom Mode:** Tự động trình chiếu từng bước biến đổi trên màn hình LCD Casio theo nhịp thời gian tùy chỉnh (`1s - 3s`), tối ưu cho giảng dạy trên lớp.
+* **Printable Worksheet Exporter:** Xuất trọn bộ đề bài, phân tích từng bước sư phạm, mã Hex 12-byte và bảng điểm tự luyện ra tệp Markdown (`.md`) sẵn sàng in ấn.
