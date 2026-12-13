@@ -139,6 +139,18 @@ if st.session_state.get("last_casio_mode") != casio_mode:
     st.session_state.step_idx = 0
     st.session_state.last_casio_mode = casio_mode
 
+ram_arch_mode = st.radio(
+    "💾 Kiến trúc quản lý RAM trên phần cứng Casio:",
+    [
+        "48 Bytes (Full-Buffer: Lưu sẵn cả 4 bước trong vùng đệm)",
+        "12 Bytes (Streaming: Cuốn chiếu 1 khung duy nhất, ghi đè khi bấm [=])"
+    ],
+    horizontal=True,
+    key="ram_arch_mode"
+)
+is_streaming_12b = "12 Bytes" in ram_arch_mode
+
+
 col_input, col_output = st.columns([1, 1.35], gap="large")
 
 with col_input:
@@ -292,13 +304,41 @@ with col_output:
                     }).set_index("Khoảng lớp")
                     st.bar_chart(chart_df, height=150)
             with tab2:
-                st.dataframe(pd.DataFrame(decoded_steps)[["step_num", "lcd_line", "description", "raw_frame"]], use_container_width=True, hide_index=True)
+                df_ram_view = pd.DataFrame([decoded_steps[st.session_state.step_idx]] if is_streaming_12b else decoded_steps)[["step_num", "lcd_line", "description", "raw_frame"]]
+                st.dataframe(df_ram_view, use_container_width=True, hide_index=True)
             with tab3:
                 cpu_trace = simulate_cpu_execution(payload, profile["arch"])
                 st.dataframe(pd.DataFrame(cpu_trace), use_container_width=True, hide_index=True)
             with tab4:
                 guide_text = CasioKeystrokeSerializer.format_guide(payload)
                 st.text_area("Chuỗi phím bấm thực thi (Chỉ xem trực tuyến):", value=guide_text, height=140)
+
+
+            st.divider()
+            active_ram_bytes = ram_blob[st.session_state.step_idx*12 : (st.session_state.step_idx+1)*12] if is_streaming_12b else ram_blob
+            ex_c1, ex_c2, ex_c3 = st.columns([1.2, 1, 1])
+            with ex_c1:
+                if is_streaming_12b:
+                    st.warning(f"⚡ **Chế độ Streaming 12B:** Chỉ cấp phát **12 Bytes** RAM (Tiết kiệm 75% bộ nhớ).")
+                else:
+                    st.info(f"📦 **Chế độ Full-Buffer:** Cấp phát trọn gói **48 Bytes** RAM (4 khung × 12B).")
+            with ex_c2:
+                st.download_button(
+                    label=f"⬇️ Tải RAM Payload ({len(active_ram_bytes)}B .bin)",
+                    data=bytes(active_ram_bytes),
+                    file_name=f"casio_{profile['arch'].lower()}_{len(active_ram_bytes)}b.bin",
+                    mime="application/octet-stream",
+                    use_container_width=True
+                )
+            with ex_c3:
+                summary_txt = "\n".join([f"Step {s['step_num']}: {s['lcd_line']} ({s['description']}) | HEX: {s['raw_frame']}" for s in decoded_steps])
+                st.download_button(
+                    label="📄 Tải Log Từng Bước (.txt)",
+                    data=summary_txt,
+                    file_name="casio_step_trace.txt",
+                    mime="text/plain",
+                    use_container_width=True
+                )
 
         except BadByteError as e:
             st.error(f"❌ Hệ thống bảo vệ đã chặn chuỗi lỗi: {e}")
