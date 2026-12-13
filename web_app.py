@@ -292,7 +292,7 @@ with col_input:
         if st.button("🚀 Giải Hệ PT Từng Bước (Cramer)", type="primary", use_container_width=True, key="u_run_sys"):
             st.session_state.run_active = True
             st.session_state.step_idx = 0
-    else:
+    elif "MODE 4" in casio_mode:
         st.subheader("1. Nhập hàm số đa thức f(x) & điểm tính đạo hàm")
         poly_str = st.text_input("Biểu thức f(x):", value="3x^3 - 5x^2 + 4x - 7", key="ast_poly")
         x0_val = st.number_input("Tính đạo hàm tại điểm x₀ =", value=2.0, step=1.0, key="ast_x0")
@@ -301,7 +301,7 @@ with col_input:
         if st.button("🚀 Phân Tích AST & Đạo Hàm Từng Bước", type="primary", use_container_width=True, key="u_run_ast"):
             st.session_state.run_active = True
             st.session_state.step_idx = 0
-    else:
+    elif "MODE 5" in casio_mode:
         st.subheader("1. Nhập hàm dưới dấu tích phân & hai cận [a, b]")
         int_poly = st.text_input("Biểu thức f(x):", value="3x^2 + 2x + 1", key="ast_int_poly")
         ic1, ic2 = st.columns(2)
@@ -312,7 +312,7 @@ with col_input:
         if st.button("🚀 Phân Tích AST & Tính Tích Phân Từng Bước", type="primary", use_container_width=True, key="u_run_int"):
             st.session_state.run_active = True
             st.session_state.step_idx = 0
-    else:
+    elif "MODE 6" in casio_mode:
         st.subheader("1. Nhập hàm hợp siêu việt (sin, cos, exp, ln)")
         dual_expr = st.text_input("Biểu thức f(x):", value="sin(x^2) + exp(2*x) - ln(x)", key="dual_expr")
         dual_x0 = st.number_input("Tính tại điểm x₀:", value=1.0, step=0.5, key="dual_x0")
