@@ -8,6 +8,7 @@ from codegen.rop_backend import MultiTargetROPBackend, BadByteError
 from codegen.keystroke_serializer import CasioKeystrokeSerializer
 from codegen.rom_patcher import CasioFirmwarePatcher
 from codegen.emulator_bridge import CasioEmuLuaBridge
+from codegen.c_header_exporter import CasioCHeaderExporter
 from build import compile_ir_to_rop
 
 st.set_page_config(
@@ -198,6 +199,16 @@ ram_arch_mode = st.radio(
     key="ram_arch_mode"
 )
 is_streaming_12b = "12 Bytes" in ram_arch_mode
+
+
+lcd_theme = st.radio(
+    "🖥️ Tông màu màn hình LCD Casio:",
+    ["Bạc Tiêu Chuẩn (fx-580VN X / 880BTG)", "Xanh Lục Cổ Điển (Classic Green LCD)"],
+    horizontal=True,
+    key="lcd_theme_sel"
+)
+lcd_bg = "{lcd_bg}" if "Bạc" in lcd_theme else "#b5c99a"
+lcd_border = "{lcd_border}" if "Bạc" in lcd_theme else "#344e41"
 
 tutor_mode = st.checkbox(
     "🎓 Bật Chế độ Gia Sư Tương Tác (Ẩn kết quả bước hiện tại để học sinh tự tính & kiểm tra)",
@@ -524,6 +535,14 @@ with col_output:
                 data=lua_script_str,
                 file_name=f"inject_{profile['arch'].lower()}_{len(active_ram_bytes)}b.lua",
                 mime="text/x-lua",
+                use_container_width=True
+            )
+            c_header_str = CasioCHeaderExporter.generate_c_header(profile["arch"], casio_mode, bytes(active_ram_bytes))
+            st.download_button(
+                label=f"⚙️ Tải Mã Nguồn C-Header Nhúng (.h - {len(active_ram_bytes)}B)",
+                data=c_header_str,
+                file_name=f"casio_micro_os_{profile['arch'].lower()}.h",
+                mime="text/x-c",
                 use_container_width=True
             )
 

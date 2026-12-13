@@ -55,3 +55,11 @@ def test_mode7_newton_raphson():
     assert_valid_48b_blob(blob)
     assert len(steps) == 4
     assert "0.739085" in steps[-1]
+
+def test_c_header_exporter():
+    from codegen.c_header_exporter import CasioCHeaderExporter
+    engine = CasioStepMicroEngine()
+    blob = engine.compile_quadratic_equation(1, -5, 6)
+    hdr = CasioCHeaderExporter.generate_c_header("nX-U8", "MODE 2", bytes(blob))
+    assert "CASIO_PAYLOAD_TOTAL_LEN  48U" in hdr
+    assert "casio_micro_ram_blob" in hdr
