@@ -27,14 +27,7 @@ class MultiTargetROPBackend:
             self.ram_cursor += size_bytes
         return self.symbol_table[var_name]
 
-    def emit_pointer(self, address: int) -> None:
-        """Đóng gói địa chỉ vật lý thật của Casio (hỗ trợ cả 16-bit và phân đoạn 20-bit)."""
-        if address <= 0xFFFF and self.ptr_size == 2:
-            self.payload.extend(struct.pack("<H", address))
-        else:
-            offset = address & 0xFFFF
-            segment = (address >> 16) & 0xFF
-            self.payload.extend(struct.pack("<HBB", offset, segment, 0x01))
+
 
 
     def emit_immediate(self, value: int) -> None:
