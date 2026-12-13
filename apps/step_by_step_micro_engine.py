@@ -1,3 +1,4 @@
+import math
 import struct
 from apps.grouped_stats import ClassInterval, GroupedStatisticsEngine
 
@@ -15,7 +16,7 @@ class CasioStepMicroEngine:
         "STEP_4_RES":   0x5245,
     }
 
-    def __init__(self, stats_engine: GroupedStatisticsEngine):
+    def __init__(self, stats_engine: GroupedStatisticsEngine = None):
         self.stats = stats_engine
 
     def _pack_casio_float_8b(self, value: float) -> bytes:
@@ -51,6 +52,45 @@ class CasioStepMicroEngine:
             compressed_ram_blob.extend(frame)
 
         return compressed_ram_blob
+
+
+    @staticmethod
+    def _pack_12byte_frame(token_id: int, value: float, is_final: bool = False) -> bytearray:
+        """Đóng gói đúng chuẩn 12-byte: [2B Token] + [8B XOR-0x55 Float] + [2B Ctrl Flag]"""
+        raw_float = struct.pack("<d", float(value))
+        encoded_float = bytes((b ^ 0x55) if b != 0x00 else 0x55 for b in raw_float)
+        ctrl_flag = 0x04FF if is_final else 0x0001
+        return bytearray(struct.pack("<H", token_id) + encoded_float + struct.pack("<H", ctrl_flag))
+
+    def compile_quadratic_equation(self, a: float, b: float, c: float) -> bytearray:
+        """Biên dịch 4 bước giải phương trình bậc 2 vào đúng 48 Bytes RAM (4 x 12B)."""
+        if a == 0:
+            raise ValueError("Hệ số a phải khác 0 để là phương trình bậc hai.")
+
+        ram_blob = bytearray()
+        delta = (b ** 2) - (4 * a * c)
+        ram_blob.extend(self._pack_12byte_frame(0x444C, delta, is_final=False))
+
+        if delta > 0:
+            sqrt_delta = math.sqrt(delta)
+            x1 = (-b - sqrt_delta) / (2 * a)
+            x2 = (-b + sqrt_delta) / (2 * a)
+            ram_blob.extend(self._pack_12byte_frame(0x5344, sqrt_delta, is_final=False))
+            ram_blob.extend(self._pack_12byte_frame(0x5831, x1, is_final=False))
+            ram_blob.extend(self._pack_12byte_frame(0x5832, x2, is_final=True))
+        elif delta == 0:
+            x_double = -b / (2 * a)
+            ram_blob.extend(self._pack_12byte_frame(0x5344, 0.0, is_final=False))
+            ram_blob.extend(self._pack_12byte_frame(0x5830, x_double, is_final=False))
+            ram_blob.extend(self._pack_12byte_frame(0x5830, x_double, is_final=True))
+        else:
+            real_part = -b / (2 * a)
+            imag_part = math.sqrt(abs(delta)) / (2 * a)
+            ram_blob.extend(self._pack_12byte_frame(0x4E4F, 0.0, is_final=False))
+            ram_blob.extend(self._pack_12byte_frame(0x5250, real_part, is_final=False))
+            ram_blob.extend(self._pack_12byte_frame(0x4950, imag_part, is_final=True))
+
+        return ram_blob
 
 if __name__ == "__main__":
     sample_data = [

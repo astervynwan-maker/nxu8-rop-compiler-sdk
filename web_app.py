@@ -79,7 +79,15 @@ def decode_micro_frames(ram_blob: bytearray) -> list[dict]:
         0x4331: ("C1 (Cận dưới nhóm chứa)", "Xác định nhóm chứa tứ phân vị"),
         0x4346: ("CF (Tần số tích lũy trước)", "Cộng dồn tần số các nhóm đứng trước"),
         0x4830: ("h0 (Độ rộng khoảng lớp)", "Tính hiệu cận trên trừ cận dưới"),
-        0x5245: ("RE (Kết quả nội suy)", "Áp dụng công thức nội suy tuyến tính")
+        0x5245: ("RE (Kết quả nội suy)", "Áp dụng công thức nội suy tuyến tính"),
+        0x444C: ("Delta = b^2 - 4ac", "Tính biệt thức Delta của phương trình"),
+        0x5344: ("sqrt(Delta)", "Khai căn bậc hai biệt thức Delta"),
+        0x5831: ("x1 = (-b - sqrt(D))/2a", "Tính nghiệm thực thứ nhất x1"),
+        0x5832: ("x2 = (-b + sqrt(D))/2a", "Tính nghiệm thực thứ hai x2"),
+        0x5830: ("x1 = x2 = -b / 2a", "Delta = 0 => Phương trình có nghiệm kép"),
+        0x4E4F: ("Delta < 0", "Phương trình vô nghiệm trên tập số thực"),
+        0x5250: ("Re(x) = -b / 2a", "Tính phần thực của nghiệm phức"),
+        0x4950: ("Im(x) = sqrt(|D|)/2a", "Tính hệ số phần ảo (+/- i) của nghiệm phức")
     }
     steps = []
     for idx in range(0, len(ram_blob), 12):
@@ -113,37 +121,69 @@ selected_model = st.selectbox(
     list(VERIFIED_PROFILES.keys())
 )
 
+
+casio_mode = st.radio(
+    "🎛️ Phím [MODE] - Chọn ứng dụng trên vùng đệm 48 Bytes RAM:",
+    ["MODE 1: Thống kê ghép nhóm (Tứ phân vị Q1, Q2, Q3)", "MODE 2: Giải phương trình bậc hai (ax² + bx + c = 0)"],
+    horizontal=True,
+    key="casio_app_mode"
+)
+if st.session_state.get("last_casio_mode") != casio_mode:
+    st.session_state.step_idx = 0
+    st.session_state.last_casio_mode = casio_mode
+
 col_input, col_output = st.columns([1, 1.35], gap="large")
 
 with col_input:
-    st.subheader("1. Nhập bảng phân bố tần số ghép nhóm")
-    num_classes = st.number_input("Số lượng nhóm (khoảng lớp k):", min_value=2, max_value=12, value=4)
-    target_q = st.radio("Chọn đại lượng giải từng bước:", [1, 2, 3], format_func=lambda x: f"Tứ phân vị Q{x}" + (" (Trung vị Me)" if x == 2 else ""), horizontal=True)
-    
-    default_data = [
-        (10.0, 20.0, 5),
-        (20.0, 30.0, 12),
-        (30.0, 40.0, 15),
-        (40.0, 50.0, 8)
-    ]
-    intervals = []
-    input_valid = True
-    
-    for i in range(int(num_classes)):
-        d_a, d_b, d_n = default_data[i] if i < len(default_data) else (float(i*10+10), float(i*10+20), 5)
-        c1, c2, c3 = st.columns(3)
-        a = c1.number_input(f"Cận dưới a_{i+1}", value=d_a, key=f"a_{i}")
-        b = c2.number_input(f"Cận trên b_{i+1}", value=d_b, key=f"b_{i}")
-        n = c3.number_input(f"Tần số n_{i+1}", min_value=1, value=d_n, key=f"n_{i}")
-        
-        if b <= a:
-            st.warning(f"⚠️ Nhóm {i+1}: Cận trên ({b}) phải lớn hơn cận dưới ({a}).")
-            input_valid = False
-        intervals.append(ClassInterval(a, b, int(n)))
+    if "MODE 1" in casio_mode:
+        st.subheader("1. Nhập bảng phân bố tần số ghép nhóm")
 
-    if st.button("🚀 Nạp Dữ Liệu & Khởi Chạy Hệ Thống", type="primary", use_container_width=True, disabled=not input_valid):
-        st.session_state.step_idx = 0
-        st.session_state.run_active = True
+        num_classes = st.number_input("Số lượng nhóm (khoảng lớp k):", min_value=2, max_value=12, value=4)
+        target_q = st.radio("Chọn đại lượng giải từng bước:", [1, 2, 3], format_func=lambda x: f"Tứ phân vị Q{x}" + (" (Trung vị Me)" if x == 2 else ""), horizontal=True)
+    
+        default_data = [
+            (10.0, 20.0, 5),
+            (20.0, 30.0, 12),
+            (30.0, 40.0, 15),
+            (40.0, 50.0, 8)
+        ]
+        intervals = []
+        input_valid = True
+    
+        for i in range(int(num_classes)):
+            d_a, d_b, d_n = default_data[i] if i < len(default_data) else (float(i*10+10), float(i*10+20), 5)
+            c1, c2, c3 = st.columns(3)
+            a = c1.number_input(f"Cận dưới a_{i+1}", value=d_a, key=f"a_{i}")
+            b = c2.number_input(f"Cận trên b_{i+1}", value=d_b, key=f"b_{i}")
+            n = c3.number_input(f"Tần số n_{i+1}", min_value=1, value=d_n, key=f"n_{i}")
+        
+            if b <= a:
+                st.warning(f"⚠️ Nhóm {i+1}: Cận trên ({b}) phải lớn hơn cận dưới ({a}).")
+                input_valid = False
+            intervals.append(ClassInterval(a, b, int(n)))
+
+        if st.button("🚀 Nạp Dữ Liệu & Khởi Chạy Hệ Thống", type="primary", use_container_width=True, disabled=not input_valid):
+            st.session_state.step_idx = 0
+            st.session_state.run_active = True
+
+    else:
+        st.subheader("1. Nhập hệ số phương trình ax² + bx + c = 0")
+        c_a, c_b, c_c = st.columns(3)
+        with c_a:
+            quad_a = st.number_input("Hệ số a (≠ 0)", value=1.0, step=1.0, key="u_quad_a")
+        with c_b:
+            quad_b = st.number_input("Hệ số b", value=-5.0, step=1.0, key="u_quad_b")
+        with c_c:
+            quad_c = st.number_input("Hệ số c", value=6.0, step=1.0, key="u_quad_c")
+        
+        st.info(f"Phương trình đang xét: **{quad_a:g}x² + ({quad_b:g})x + ({quad_c:g}) = 0**")
+        input_valid = (quad_a != 0)
+        if not input_valid:
+            st.error("❌ Hệ số a phải khác 0 để là phương trình bậc hai!")
+        if st.button("🚀 Nạp Hệ Số & Khởi Chạy Hệ Thống", type="primary", use_container_width=True, key="u_run_quad"):
+            if input_valid:
+                st.session_state.run_active = True
+                st.session_state.step_idx = 0
 
 with col_output:
     st.subheader("2. Màn Hình LCD Tương Tác & Kiểm Chứng Firmware")
@@ -218,6 +258,8 @@ with col_output:
             st.error(f"❌ Hệ thống bảo vệ đã chặn chuỗi lỗi: {e}")
         except Exception as e:
             st.error(f"⚠️ Lỗi xử lý dữ liệu: {e}")
+
+
 
 st.divider()
 st.caption("© 2026 | Môi trường mô phỏng khép kín (Web-only Sandbox) - Đã tích hợp Động cơ Giải từng bước Siêu nén 48 Bytes.")
