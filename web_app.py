@@ -640,4 +640,4 @@ with col_output:
 
 
 st.divider()
-st.caption("© 2026 | Casio Micro-OS & nX-U8/U16 ROP Compiler SDK (v3.5.0) — Phát triển bởi astervynwan-maker")
+st.caption("Astervyn Wan | \"Không có định nghĩa hoàn hảo — chúng tôi chỉ tạo ra những ứng dụng không bao giờ sụp đổ. \"")
