@@ -7,6 +7,7 @@ from frontend.formula_compiler import MathFormulaCompiler
 from codegen.rop_backend import MultiTargetROPBackend, BadByteError
 from codegen.keystroke_serializer import CasioKeystrokeSerializer
 from codegen.rom_patcher import CasioFirmwarePatcher
+from codegen.emulator_bridge import CasioEmuLuaBridge
 from build import compile_ir_to_rop
 
 st.set_page_config(
@@ -149,6 +150,13 @@ ram_arch_mode = st.radio(
     key="ram_arch_mode"
 )
 is_streaming_12b = "12 Bytes" in ram_arch_mode
+
+tutor_mode = st.checkbox(
+    "🎓 Bật Chế độ Gia Sư Tương Tác (Ẩn kết quả bước hiện tại để học sinh tự tính & kiểm tra)",
+    value=False,
+    key="tutor_mode_chk"
+)
+
 
 
 col_input, col_output = st.columns([1, 1.35], gap="large")
@@ -314,6 +322,17 @@ with col_output:
                 st.text_area("Chuỗi phím bấm thực thi (Chỉ xem trực tuyến):", value=guide_text, height=140)
 
 
+
+            if tutor_mode:
+                cur_step_obj = decoded_steps[st.session_state.step_idx]
+                with st.expander(f"✍️ Tự kiểm tra kết quả Bước {cur_step_obj['step_num']}", expanded=True):
+                    user_ans = st.text_input("Nhập giá trị bạn tính được cho bước này:", key=f"ans_step_{st.session_state.step_idx}")
+                    if user_ans.strip():
+                        if user_ans.strip() in cur_step_obj["lcd_line"]:
+                            st.success(f"🎉 Chính xác! Kết quả trên LCD: `{cur_step_obj['lcd_line']}`")
+                        else:
+                            st.error("❌ Chưa khớp, hãy kiểm tra lại phép biến đổi hoặc bấm Tiếp để xem gợi ý.")
+
             st.divider()
             active_ram_bytes = ram_blob[st.session_state.step_idx*12 : (st.session_state.step_idx+1)*12] if is_streaming_12b else ram_blob
             ex_c1, ex_c2, ex_c3 = st.columns([1.2, 1, 1])
@@ -339,6 +358,14 @@ with col_output:
                     mime="text/plain",
                     use_container_width=True
                 )
+            lua_script_str = CasioEmuLuaBridge.generate_lua_injector(profile["arch"], bytes(active_ram_bytes))
+            st.download_button(
+                label=f"🎮 Tải Script Nạp Giả Lập CasioEmu (.lua - {profile['arch']})",
+                data=lua_script_str,
+                file_name=f"inject_{profile['arch'].lower()}_{len(active_ram_bytes)}b.lua",
+                mime="text/x-lua",
+                use_container_width=True
+            )
 
         except BadByteError as e:
             st.error(f"❌ Hệ thống bảo vệ đã chặn chuỗi lỗi: {e}")

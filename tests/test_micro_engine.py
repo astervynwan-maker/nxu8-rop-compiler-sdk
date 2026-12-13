@@ -27,3 +27,11 @@ def test_mode4_ast_derivative():
     assert_valid_48b_blob(blob)
     assert len(steps) == 4
     assert "20" in steps[-1]
+
+def test_emulator_lua_bridge():
+    from codegen.emulator_bridge import CasioEmuLuaBridge
+    engine = CasioStepMicroEngine()
+    blob = engine.compile_quadratic_equation(1, -5, 6)
+    lua_code = CasioEmuLuaBridge.generate_lua_injector("nX-U8", bytes(blob))
+    assert "0xD100" in lua_code
+    assert "emu.write_ram" in lua_code
