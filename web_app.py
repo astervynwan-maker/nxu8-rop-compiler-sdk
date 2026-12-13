@@ -11,228 +11,78 @@ from codegen.emulator_bridge import CasioEmuLuaBridge
 from codegen.c_header_exporter import CasioCHeaderExporter
 from build import compile_ir_to_rop
 
-st.set_page_config(
-    page_title="Casio ROP & Firmware Sandbox",
-    page_icon="🧮",
-    layout="wide"
-)
+st.set_page_config(page_title="Casio Giải Toán Từng Bước | Astervyn Wan", page_icon="🧮", layout="wide")
 
-VERIFIED_PROFILES = {
-    "Casio fx-580VN X (Kiến trúc nX-U8/100 - 20-bit)": {
-        "arch": "nX-U8",
-        "short_name": "fx-580VN X",
-        "hook_addr": 0x0100,
-        "map": {
-            "POP_ER0": 0x13B9A,
-            "POP_ER2": 0x1EC0C,
-            "STORE_ER0_ER2": 0x13B66,
-            "FLOAT_ADD": 0x14210,
-            "FLOAT_SUB": 0x14260,
-            "FLOAT_MUL": 0x14312,
-            "FLOAT_DIV": 0x0A8A8,
-        }
-    },
-    "Casio fx-880BTG (Kiến trúc nX-U16/100 - 32-bit)": {
-        "arch": "nX-U16",
-        "short_name": "fx-880BTG",
-        "hook_addr": 0x0200,
-        "map": {
-            "POP_ER0": 0x16160,
-            "POP_ER2": 0x166FD,
-            "STORE_ER0_ER2": 0x16F9E,
-            "FLOAT_ADD": 0x208C8,
-            "FLOAT_SUB": 0x201FA,
-            "FLOAT_MUL": 0x18218,
-            "FLOAT_DIV": 0x1828A,
-        }
-    }
-}
+# Thanh bên (Sidebar) chứa toàn bộ cấu hình kỹ thuật chuyên sâu cho lập trình viên
+with st.sidebar:
+    st.header("⚙️ Tùy Chọn Nâng Cao")
+    dev_mode = st.toggle("🔬 Bật Chế độ Kỹ thuật / Lập trình viên (ROP & RAM)", value=False)
+    st.divider()
+    selected_model = st.selectbox("Dòng máy tính mô phỏng:", list(VERIFIED_PROFILES.keys()))
+    ram_arch_mode = st.radio(
+        "Quản lý bộ nhớ RAM:",
+        ["48 Bytes (Full-Buffer)", "12 Bytes (Streaming)"],
+        index=0
+    )
+    is_streaming_12b = "12 Bytes" in ram_arch_mode
+    lcd_theme = st.radio(
+        "Màu màn hình LCD:",
+        ["Bạc Tiêu Chuẩn (fx-580VN X)", "Xanh Lục Cổ Điển"],
+        index=0
+    )
+    lcd_bg = "#d8e2dc" if "Bạc" in lcd_theme else "#b5c99a"
+    lcd_border = "#2b2d42" if "Bạc" in lcd_theme else "#344e41"
 
-def simulate_cpu_execution(payload: bytearray, arch: str) -> list[dict]:
-    trace = []
-    step = 1
-    for i in range(0, len(payload), 4):
-        chunk = payload[i:i+4]
-        if len(chunk) == 4:
-            offset, seg, pad = struct.unpack("<HBB", chunk)
-            pc_addr = (seg << 16) | offset
-            trace.append({
-                "Bước": f"#{step:02d}",
-                "Kiến trúc": arch,
-                "Thanh ghi PC": f"0x{pc_addr:05X}",
-                "Mã máy (Hex)": chunk.hex(" ").upper(),
-                "Trạng thái CPU": "OK (Thực thi Gadget hợp lệ)"
-            })
-        else:
-            val = struct.unpack("<H", chunk)[0]
-            trace.append({
-                "Bước": f"#{step:02d}",
-                "Kiến trúc": arch,
-                "Thanh ghi PC": "STACK_DATA",
-                "Mã máy (Hex)": chunk.hex(" ").upper(),
-                "Trạng thái CPU": f"Nạp dữ liệu 0x{val:04X} vào thanh ghi"
-            })
-        step += 1
-    return trace
+st.title("🧮 Máy Tính Casio Giải Toán Từng Bước")
+st.caption("© 2026 Astervyn Wan | \"Không có định nghĩa hoàn hảo — chúng tôi chỉ tạo ra những ứng dụng không bao giờ sụp đổ trong 48 Bytes RAM.\"")
 
+# Hướng dẫn nhanh 3 bước cho người mới sử dụng
+st.info("💡 **Cách dùng siêu đơn giản:** **Bước 1:** Chọn dạng toán bên dưới ➔ **Bước 2:** Nhập số liệu đề bài ➔ **Bước 3:** Bấm nút **`[=] Bước kế tiếp`** trên màn hình máy tính để xem lời giải từng bước.")
 
-def build_ast_graphviz(expr_str: str) -> str:
-    """Chuyển đổi biểu thức đa thức thành mã DOT (Graphviz) để vẽ cây AST trực quan."""
-    import ast, re
-    clean_expr = re.sub(r'(\d)(x)', r'\1*\2', expr_str.replace("^", "**").replace(" ", ""))
-    tree = ast.parse(clean_expr, mode='eval').body
-    lines = ['digraph AST {', '  node [shape=box, style="rounded,filled", fillcolor="#e0fbfc", color="#3d5a80", fontname="monospace"];', '  edge [color="#293241"];']
-    counter = [0]
+# Thanh chọn chuyên đề toán học dễ hiểu
+mode_options = [
+    "MODE 1: Thống kê ghép nhóm (Tứ phân vị)",
+    "MODE 2: Giải phương trình bậc hai",
+    "MODE 3: Giải hệ phương trình 2 ẩn",
+    "MODE 4: Tính đạo hàm từng bước",
+    "MODE 5: Tính tích phân xác định",
+    "MODE 6: Đạo hàm hàm hợp (sin, cos, e^x, ln)",
+    "MODE 7: Giải phương trình bằng tiếp tuyến",
+    "MODE 8: Số phức & Lũy thừa De Moivre",
+    "MODE 9: Ma trận vuông cấp 2",
+    "MODE 10: Cấp số cộng & Cấp số nhân"
+]
 
-    def visit(node):
-        nid = f"n{counter[0]}"
-        counter[0] += 1
-        if isinstance(node, ast.BinOp):
-            op_map = {ast.Add: "+", ast.Sub: "-", ast.Mult: "×", ast.Pow: "^", ast.Div: "/"}
-            label = op_map.get(type(node.op), type(node.op).__name__)
-            lines.append(f'  {nid} [label="Op: {label}", fillcolor="#ffd166"];')
-            lid = visit(node.left)
-            rid = visit(node.right)
-            lines.append(f'  {nid} -> {lid};')
-            lines.append(f'  {nid} -> {rid};')
-        elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
-            lines.append(f'  {nid} [label="Unary: -", fillcolor="#ef476f", fontcolor="white"];')
-            oid = visit(node.operand)
-            lines.append(f'  {nid} -> {oid};')
-        elif isinstance(node, ast.Name):
-            lines.append(f'  {nid} [label="Var: {node.id}", fillcolor="#06d6a0"];')
-        elif isinstance(node, ast.Constant):
-            lines.append(f'  {nid} [label="Const: {node.value}", fillcolor="#a8dadc"];')
-        else:
-            lines.append(f'  {nid} [label="{type(node).__name__}"];')
-        return nid
+top_c1, top_c2, top_c3 = st.columns([2.2, 1.2, 1])
+with top_c1:
+    casio_mode = st.selectbox("📚 Chọn chuyên đề toán cần giải:", mode_options, key="casio_mode_sel")
+with top_c2:
+    tutor_mode = st.checkbox("🎓 Chế độ Tự luyện (Ẩn đáp án để tự tính)", value=False, key="tutor_mode_chk")
+with top_c3:
+    if st.button("🎲 Lấy Đề Mẫu Ngẫu Nhiên", use_container_width=True, key="btn_rand_prob"):
+        import random
+        st.session_state.step_idx = 0
+        st.session_state.run_active = True
+        if "MODE 2:" in casio_mode:
+            r1, r2 = random.choice([-3, -2, -1, 1, 2, 3, 4]), random.choice([-2, -1, 1, 2, 3])
+            st.session_state.u_quad_a, st.session_state.u_quad_b, st.session_state.u_quad_c = 1.0, float(-(r1 + r2)), float(r1 * r2)
+        elif "MODE 3:" in casio_mode:
+            xs, ys = random.randint(-3, 4), random.randint(-3, 4)
+            st.session_state.sys_a1, st.session_state.sys_b1, st.session_state.sys_c1 = 2.0, 1.0, float(2*xs + ys)
+            st.session_state.sys_a2, st.session_state.sys_b2, st.session_state.sys_c2 = 1.0, -1.0, float(xs - ys)
+        elif "MODE 4:" in casio_mode:
+            st.session_state.ast_poly = f"{random.randint(2,5)}x^3 - {random.randint(2,6)}x^2 + {random.randint(1,8)}x - 5"
+        elif "MODE 5:" in casio_mode:
+            st.session_state.ast_int_poly = f"{random.choice([3,6])}x^2 + {random.choice([2,4])}x + 1"
+            st.session_state.ast_int_b = float(random.choice([1, 2, 3]))
+        st.rerun()
 
-    visit(tree)
-    lines.append('}')
-    return "\n".join(lines)
-
-def decode_micro_frames(ram_blob: bytearray) -> list[dict]:
-    """Giải mã các khung 12-byte trong RAM thành từng bước hiển thị trên LCD Casio."""
-    labels = {
-        0x4331: ("C1 (Cận dưới nhóm chứa)", "Xác định nhóm chứa tứ phân vị"),
-        0x4346: ("CF (Tần số tích lũy trước)", "Cộng dồn tần số các nhóm đứng trước"),
-        0x4830: ("h0 (Độ rộng khoảng lớp)", "Tính hiệu cận trên trừ cận dưới"),
-        0x5245: ("RE (Kết quả nội suy)", "Áp dụng công thức nội suy tuyến tính"),
-        0x444C: ("Delta = b^2 - 4ac", "Tính biệt thức Delta của phương trình"),
-        0x5344: ("sqrt(Delta)", "Khai căn bậc hai biệt thức Delta"),
-        0x5831: ("x1 = (-b - sqrt(D))/2a", "Tính nghiệm thực thứ nhất x1"),
-        0x5832: ("x2 = (-b + sqrt(D))/2a", "Tính nghiệm thực thứ hai x2"),
-        0x5830: ("x1 = x2 = -b / 2a", "Delta = 0 => Phương trình có nghiệm kép"),
-        0x4E4F: ("Delta < 0", "Phương trình vô nghiệm trên tập số thực"),
-        0x5250: ("Re(x) = -b / 2a", "Tính phần thực của nghiệm phức"),
-        0x4950: ("Im(x) = sqrt(|D|)/2a", "Tính hệ số phần ảo (+/- i) của nghiệm phức"),
-        0x4430: ("D = a1*b2 - a2*b1", "Tính định thức chính D của hệ phương trình"),
-        0x4458: ("Dx = c1*b2 - c2*b1", "Tính định thức Dx theo cột hệ số tự do"),
-        0x5931: ("y = Dy / D", "Tính nghiệm y từ định thức Dy và D"),
-        0x4153: ("AST Nodes", "Phân tích cây cú pháp trừu tượng đa thức"),
-        0x4447: ("Max Degree", "Hạ bậc số mũ theo quy tắc (x^n)' = n*x^(n-1)"),
-        0x4630: ("f'(0)", "Rút gọn hệ số tự do của biểu thức đạo hàm"),
-        0x4658: ("f'(x0)", "Tính giá trị đạo hàm tại điểm x0"),
-        0x4E54: ("Nguyen ham F(x)", "Tìm nguyên hàm từng hạng tử qua cây AST"),
-        0x4641: ("F(a)", "Tính giá trị nguyên hàm tại cận dưới a"),
-        0x4642: ("F(b)", "Tính giá trị nguyên hàm tại cận trên b"),
-        0x494E: ("I = F(b) - F(a)", "Áp dụng công thức Newton-Leibniz"),
-        0x4431: ("Dual x = x0 + 1e", "Nạp biến số kép vào thanh ghi RAM"),
-        0x4652: ("Real f(x0)", "Tính phần thực giá trị hàm hợp tại x0"),
-        0x4648: ("Check Grad", "Kiểm chứng độ dốc tiếp tuyến"),
-        0x4455: ("Dual f'(x0)", "Trích xuất đạo hàm chính xác từ phần kép"),
-        0x4E31: ("Newton Step 1", "Vòng lặp tiếp tuyến Newton-Raphson lần 1"),
-        0x4E32: ("Newton Step 2", "Vòng lặp tiếp tuyến Newton-Raphson lần 2"),
-        0x4E33: ("Newton Step 3", "Vòng lặp tiếp tuyến Newton-Raphson lần 3"),
-        0x4E34: ("Newton Root x*", "Nghiệm xấp xỉ hội tụ sau 4 bước lặp"),
-        0x4D44: ("Modun r = |z|", "Tính độ dài môđun của số phức z = a + bi"),
-        0x4152: ("Arg(z) [deg]", "Tính góc acgumen phi của số phức"),
-        0x5A52: ("Re(z^n)", "Tính phần thực r^n * cos(n*phi)"),
-        0x5A49: ("Im(z^n)", "Tính phần ảo r^n * sin(n*phi)"),
-        0x444D: ("det(A) = ad - bc", "Tính định thức ma trận vuông cấp 2"),
-        0x4931: ("A^-1 [1,1]", "Tính phần tử hàng 1 cột 1 ma trận nghịch đảo"),
-        0x4932: ("A^-1 [1,2]", "Tính phần tử hàng 1 cột 2 ma trận nghịch đảo"),
-        0x4934: ("A^-1 [2,2]", "Tính phần tử hàng 2 cột 2 ma trận nghịch đảo")
-    }
-    steps = []
-    for idx in range(0, len(ram_blob), 12):
-        frame = ram_blob[idx:idx+12]
-        token_id = struct.unpack("<H", frame[0:2])[0]
-        encoded_float = frame[2:10]
-        ctrl_flag = struct.unpack("<H", frame[10:12])[0]
-        
-        raw_bytes = bytes((b ^ 0x55) if b != 0x55 else 0x00 for b in encoded_float)
-        val = struct.unpack("<d", raw_bytes)[0]
-        
-        lcd_label, desc = labels.get(token_id, ("UNKNOWN", ""))
-        steps.append({
-            "step_num": (idx // 12) + 1,
-            "lcd_line": f"{lcd_label.split(' ')[0]}: {val:g}",
-            "description": desc,
-            "raw_frame": frame.hex(" ").upper(),
-            "is_final": ctrl_flag == 0x04FF
-        })
-    return steps
-
-
-if "practice_score" not in st.session_state:
-    st.session_state.practice_score = 0
-if "solved_steps" not in st.session_state:
-    st.session_state.solved_steps = set()
-
-if "step_idx" not in st.session_state:
-    st.session_state.step_idx = 0
-
-st.title("🧮 Casio Firmware Extension & Step-by-Step Micro-Engine")
-st.markdown("Nền tảng mô phỏng tích hợp **Động cơ Giải từng bước Siêu nén (48 Bytes RAM)** vào hệ điều hành Casio fx-580VN X và fx-880BTG.")
-st.divider()
-
-selected_model = st.selectbox(
-    "🖥️ Chọn dòng máy tính Casio mục tiêu:",
-    list(VERIFIED_PROFILES.keys())
-)
-
-
-casio_mode = st.radio(
-    "🎛️ Phím [MODE] - Chọn ứng dụng trên vùng đệm 48 Bytes RAM:",
-    ["MODE 1: Thống kê", "MODE 2: PT bậc hai", "MODE 3: Hệ PT 2 ẩn", "MODE 4: Đạo hàm AST", "MODE 5: Tích phân AST", "MODE 6: Hàm hợp Số Kép", "MODE 7: Giải PT Newton", "MODE 8: Số phức De Moivre", "MODE 9: Ma trận 2x2"],
-    horizontal=True,
-    key="casio_app_mode"
-)
-if st.session_state.get("last_casio_mode") != casio_mode:
+if "last_casio_mode" not in st.session_state or st.session_state.last_casio_mode != casio_mode:
     st.session_state.step_idx = 0
     st.session_state.last_casio_mode = casio_mode
 
-ram_arch_mode = st.radio(
-    "💾 Kiến trúc quản lý RAM trên phần cứng Casio:",
-    [
-        "48 Bytes (Full-Buffer: Lưu sẵn cả 4 bước trong vùng đệm)",
-        "12 Bytes (Streaming: Cuốn chiếu 1 khung duy nhất, ghi đè khi bấm [=])"
-    ],
-    horizontal=True,
-    key="ram_arch_mode"
-)
-is_streaming_12b = "12 Bytes" in ram_arch_mode
-
-
-lcd_theme = st.radio(
-    "🖥️ Tông màu màn hình LCD Casio:",
-    ["Bạc Tiêu Chuẩn (fx-580VN X / 880BTG)", "Xanh Lục Cổ Điển (Classic Green LCD)"],
-    horizontal=True,
-    key="lcd_theme_sel"
-)
-lcd_bg = "{lcd_bg}" if "Bạc" in lcd_theme else "#b5c99a"
-lcd_border = "{lcd_border}" if "Bạc" in lcd_theme else "#344e41"
-
-tutor_mode = st.checkbox(
-    "🎓 Bật Chế độ Gia Sư Tương Tác (Ẩn kết quả bước hiện tại để học sinh tự tính & kiểm tra)",
-    value=False,
-    key="tutor_mode_chk"
-)
-
-
-
-col_input, col_output = st.columns([1, 1.35], gap="large")
+st.divider()
+col_input, col_output = st.columns([1, 1.3], gap="large")
 
 with col_input:
     if "MODE 1:" in casio_mode:
@@ -441,129 +291,134 @@ with col_output:
             patcher = CasioFirmwarePatcher(mock_rom)
             patch_report = patcher.patch_firmware(hook_offset=profile["hook_addr"], feature_machine_code=bytes(payload))
 
-            tab1, tab2, tab3, tab4, tab5 = st.tabs(["📊 Toàn bộ kết quả", "🧬 Khung RAM 48B", "⚙️ Dấu vết CPU", "⌨️ Phím bấm ROP", "🌳 Cây AST & QR Payload"])
-            with tab1:
-                m1, m2, m3, m4 = st.columns(4)
-                if "MODE 1" not in casio_mode:
-                    for s_item in decoded_steps: st.info(f"**Bước {s_item['step_num']}:** `{s_item['lcd_line']}` — {s_item['description']}")
-                elif "MODE 10" in casio_mode:
-                    m1.metric("Cỡ mẫu (N)", stats.n)
-                    m2.metric("Trung bình (x̄)", f"{stats.mean():.4f}")
-                    m3.metric("Trung vị (Me)", f"{stats.quartile(2):.4f}")
-                    m4.metric("Mốt (Mo)", f"{stats.mode():.4f}")
-                    chart_df = pd.DataFrame({
-                        "Khoảng lớp": [f"[{iv.lower:g}; {iv.upper:g})" for iv in intervals],
-                        "Tần số (n_i)": [iv.freq for iv in intervals]
-                    }).set_index("Khoảng lớp")
-                    st.bar_chart(chart_df, height=150)
-            with tab2:
-                df_ram_view = pd.DataFrame([decoded_steps[st.session_state.step_idx]] if is_streaming_12b else decoded_steps)[["step_num", "lcd_line", "description", "raw_frame"]]
-                st.dataframe(df_ram_view, use_container_width=True, hide_index=True)
-            with tab3:
-                cpu_trace = simulate_cpu_execution(payload, profile["arch"])
-                st.dataframe(pd.DataFrame(cpu_trace), use_container_width=True, hide_index=True)
-            with tab4:
-                guide_text = CasioKeystrokeSerializer.format_guide(payload)
-                st.text_area("Chuỗi phím bấm thực thi (Chỉ xem trực tuyến):", value=guide_text, height=140)
+            if not dev_mode:
+                st.markdown("##### 📋 Toàn Bộ Các Bước Giải Chi Tiết")
+                for s_item in decoded_steps:
+                    st.info(f"**Bước {s_item['step_num']}:** `{s_item['lcd_line']}` — {s_item['description']}")
+            else:
+                tab1, tab2, tab3, tab4, tab5 = st.tabs(["📊 Toàn bộ kết quả", "🧬 Khung RAM 48B", "⚙️ Dấu vết CPU", "⌨️ Phím bấm ROP", "🌳 Cây AST & QR Payload"])
+                with tab1:
+                    m1, m2, m3, m4 = st.columns(4)
+                    if "MODE 1" not in casio_mode:
+                        for s_item in decoded_steps: st.info(f"**Bước {s_item['step_num']}:** `{s_item['lcd_line']}` — {s_item['description']}")
+                    elif "MODE 10" in casio_mode:
+                        m1.metric("Cỡ mẫu (N)", stats.n)
+                        m2.metric("Trung bình (x̄)", f"{stats.mean():.4f}")
+                        m3.metric("Trung vị (Me)", f"{stats.quartile(2):.4f}")
+                        m4.metric("Mốt (Mo)", f"{stats.mode():.4f}")
+                        chart_df = pd.DataFrame({
+                            "Khoảng lớp": [f"[{iv.lower:g}; {iv.upper:g})" for iv in intervals],
+                            "Tần số (n_i)": [iv.freq for iv in intervals]
+                        }).set_index("Khoảng lớp")
+                        st.bar_chart(chart_df, height=150)
+                with tab2:
+                    df_ram_view = pd.DataFrame([decoded_steps[st.session_state.step_idx]] if is_streaming_12b else decoded_steps)[["step_num", "lcd_line", "description", "raw_frame"]]
+                    st.dataframe(df_ram_view, use_container_width=True, hide_index=True)
+                with tab3:
+                    cpu_trace = simulate_cpu_execution(payload, profile["arch"])
+                    st.dataframe(pd.DataFrame(cpu_trace), use_container_width=True, hide_index=True)
+                with tab4:
+                    guide_text = CasioKeystrokeSerializer.format_guide(payload)
+                    st.text_area("Chuỗi phím bấm thực thi (Chỉ xem trực tuyến):", value=guide_text, height=140)
 
 
 
 
-            st.markdown("##### ⌨️ Bàn Phím Phần Cứng Casio Tương Tác")
-            kp1, kp2, kp3, kp4, kp5 = st.columns(5)
-            if kp1.button("⬆️ [▲] Lùi", use_container_width=True, disabled=(st.session_state.step_idx == 0), key="hw_up"):
-                st.session_state.step_idx -= 1
-                st.rerun()
-            if kp2.button("⬇️ [▼] Tiến", use_container_width=True, disabled=(st.session_state.step_idx == 3), key="hw_down"):
-                st.session_state.step_idx += 1
-                st.rerun()
-            if kp3.button("🔄 [AC] Reset", use_container_width=True, key="hw_ac"):
-                st.session_state.step_idx = 0
-                st.rerun()
-            if kp4.button("⚡ [OPTN] Xem Cuối", use_container_width=True, key="hw_optn"):
-                st.session_state.step_idx = 3
-                st.rerun()
-            if kp5.button("✅ [=] Bước Kế", type="primary", use_container_width=True, disabled=(st.session_state.step_idx == 3), key="hw_eq"):
-                st.session_state.step_idx += 1
-                st.rerun()
+                st.markdown("##### ⌨️ Bàn Phím Phần Cứng Casio Tương Tác")
+                kp1, kp2, kp3, kp4, kp5 = st.columns(5)
+                if kp1.button("⬆️ [▲] Lùi", use_container_width=True, disabled=(st.session_state.step_idx == 0), key="hw_up"):
+                    st.session_state.step_idx -= 1
+                    st.rerun()
+                if kp2.button("⬇️ [▼] Tiến", use_container_width=True, disabled=(st.session_state.step_idx == 3), key="hw_down"):
+                    st.session_state.step_idx += 1
+                    st.rerun()
+                if kp3.button("🔄 [AC] Reset", use_container_width=True, key="hw_ac"):
+                    st.session_state.step_idx = 0
+                    st.rerun()
+                if kp4.button("⚡ [OPTN] Xem Cuối", use_container_width=True, key="hw_optn"):
+                    st.session_state.step_idx = 3
+                    st.rerun()
+                if kp5.button("✅ [=] Bước Kế", type="primary", use_container_width=True, disabled=(st.session_state.step_idx == 3), key="hw_eq"):
+                    st.session_state.step_idx += 1
+                    st.rerun()
 
-            # Thanh đo tài nguyên phần cứng thực tế (4KB RAM limit trên nX-U8 / nX-U16)
-            used_b = 12 if is_streaming_12b else 48
-            ram_pct = (used_b / 4096.0) * 100.0
-            est_cycles = 1420 if profile["arch"] == "nX-U8" else 980
-            est_ms = (est_cycles / 2000.0) if profile["arch"] == "nX-U8" else (est_cycles / 4000.0)
-            st.caption(
-                f"📊 **Hardware Telemetry ({profile['short_name']}):** "
-                f"Chiếm dụng RAM: **{used_b}B / 4,096B ({ram_pct:.2f}%)** | "
-                f"Chu kỳ CPU: **~{est_cycles} cycles** | "
-                f"Thời gian thực thi: **{est_ms:.2f} ms**"
-            )
-            st.progress(min(ram_pct / 10.0, 1.0))
-
-            ap1, ap2 = st.columns([1.2, 1])
-            with ap1:
-                auto_play = st.checkbox("▶️ Trình chiếu tự động từng bước (Auto-Play)", value=False, key="hw_autoplay")
-            with ap2:
-                ap_delay = st.select_slider("Tốc độ chuyển bước (giây):", options=[1.0, 2.0, 3.0], value=2.0, key="hw_ap_delay")
-
-
-            if tutor_mode:
-                cur_step_obj = decoded_steps[st.session_state.step_idx]
-                with st.expander(f"✍️ Tự kiểm tra kết quả Bước {cur_step_obj['step_num']}", expanded=True):
-                    user_ans = st.text_input("Nhập giá trị bạn tính được cho bước này:", key=f"ans_step_{st.session_state.step_idx}")
-                    if user_ans.strip():
-                        if user_ans.strip() in cur_step_obj["lcd_line"]:
-                            step_sig = f"{casio_mode}_{cur_step_obj['step_num']}_{cur_step_obj['lcd_line']}"
-                            if step_sig not in st.session_state.solved_steps:
-                                st.session_state.solved_steps.add(step_sig)
-                                st.session_state.practice_score += 10
-                            st.success(f"🎉 Chính xác (+10 điểm)! Kết quả trên LCD: `{cur_step_obj['lcd_line']}`")
-                        elif "MODE 10" in casio_mode:
-                            st.error("❌ Chưa khớp, hãy kiểm tra lại phép biến đổi hoặc bấm Tiếp để xem gợi ý.")
-
-            active_ram_bytes = ram_blob[st.session_state.step_idx*12 : (st.session_state.step_idx+1)*12] if is_streaming_12b else ram_blob
-
-            with tab5:
-                st.markdown("##### 🌳 Trực Quan Hóa Cây Cú Pháp Trừu Tượng (AST)")
-                if any(m in casio_mode for m in ["MODE 4", "MODE 5", "MODE 6", "MODE 7"]):
-                    target_expr = poly_str if "MODE 4" in casio_mode else (int_poly if "MODE 5" in casio_mode else (dual_expr if "MODE 6" in casio_mode else nr_expr))
-                    try:
-                        dot_graph = build_ast_graphviz(target_expr)
-                        st.graphviz_chart(dot_graph, use_container_width=True)
-                    except Exception as ex:
-                        st.warning(f"Không thể dựng đồ thị AST: {ex}")
-                elif "MODE 10" in casio_mode:
-                    st.info("💡 Chuyển sang **MODE 4 (Đạo hàm AST)** hoặc **MODE 5 (Tích phân AST)** để xem cấu trúc cây phân tích biểu thức trực tiếp.")
-                
-                st.markdown("##### 📡 Chuỗi Truyền Tải Nhanh (Base64 / Hex Compact)")
-                import base64
-                b64_str = base64.b64encode(bytes(active_ram_bytes)).decode("ascii")
-                st.code(f"CASIO-MICRO-OS://{profile['arch']}/{len(active_ram_bytes)}B/{b64_str}", language="text")
-
-                st.divider()
-                st.markdown("##### 🔍 Bộ Giải Mã Ngược Khung RAM (Reverse Disassembler)")
-                uri_input = st.text_input(
-                    "Dán chuỗi CASIO-MICRO-OS://... hoặc chuỗi Hex (24 hoặc 96 ký tự) để dịch ngược:",
-                    placeholder="Ví dụ: CASIO-MICRO-OS://nX-U8/48B/...",
-                    key="rev_uri_input"
+                # Thanh đo tài nguyên phần cứng thực tế (4KB RAM limit trên nX-U8 / nX-U16)
+                used_b = 12 if is_streaming_12b else 48
+                ram_pct = (used_b / 4096.0) * 100.0
+                est_cycles = 1420 if profile["arch"] == "nX-U8" else 980
+                est_ms = (est_cycles / 2000.0) if profile["arch"] == "nX-U8" else (est_cycles / 4000.0)
+                st.caption(
+                    f"📊 **Hardware Telemetry ({profile['short_name']}):** "
+                    f"Chiếm dụng RAM: **{used_b}B / 4,096B ({ram_pct:.2f}%)** | "
+                    f"Chu kỳ CPU: **~{est_cycles} cycles** | "
+                    f"Thời gian thực thi: **{est_ms:.2f} ms**"
                 )
-                if uri_input.strip():
-                    try:
-                        raw_str = uri_input.strip()
-                        if raw_str.startswith("CASIO-MICRO-OS://"):
-                            b64_part = raw_str.split("/")[-1]
-                            decoded_bytes = bytearray(base64.b64decode(b64_part))
-                        elif "MODE 10" in casio_mode:
-                            decoded_bytes = bytearray.fromhex(raw_str.replace(" ", ""))
+                st.progress(min(ram_pct / 10.0, 1.0))
+
+                ap1, ap2 = st.columns([1.2, 1])
+                with ap1:
+                    auto_play = st.checkbox("▶️ Trình chiếu tự động từng bước (Auto-Play)", value=False, key="hw_autoplay")
+                with ap2:
+                    ap_delay = st.select_slider("Tốc độ chuyển bước (giây):", options=[1.0, 2.0, 3.0], value=2.0, key="hw_ap_delay")
+
+
+                if tutor_mode:
+                    cur_step_obj = decoded_steps[st.session_state.step_idx]
+                    with st.expander(f"✍️ Tự kiểm tra kết quả Bước {cur_step_obj['step_num']}", expanded=True):
+                        user_ans = st.text_input("Nhập giá trị bạn tính được cho bước này:", key=f"ans_step_{st.session_state.step_idx}")
+                        if user_ans.strip():
+                            if user_ans.strip() in cur_step_obj["lcd_line"]:
+                                step_sig = f"{casio_mode}_{cur_step_obj['step_num']}_{cur_step_obj['lcd_line']}"
+                                if step_sig not in st.session_state.solved_steps:
+                                    st.session_state.solved_steps.add(step_sig)
+                                    st.session_state.practice_score += 10
+                                st.success(f"🎉 Chính xác (+10 điểm)! Kết quả trên LCD: `{cur_step_obj['lcd_line']}`")
+                            elif "MODE 10" in casio_mode:
+                                st.error("❌ Chưa khớp, hãy kiểm tra lại phép biến đổi hoặc bấm Tiếp để xem gợi ý.")
+
+                active_ram_bytes = ram_blob[st.session_state.step_idx*12 : (st.session_state.step_idx+1)*12] if is_streaming_12b else ram_blob
+
+                with tab5:
+                    st.markdown("##### 🌳 Trực Quan Hóa Cây Cú Pháp Trừu Tượng (AST)")
+                    if any(m in casio_mode for m in ["MODE 4", "MODE 5", "MODE 6", "MODE 7"]):
+                        target_expr = poly_str if "MODE 4" in casio_mode else (int_poly if "MODE 5" in casio_mode else (dual_expr if "MODE 6" in casio_mode else nr_expr))
+                        try:
+                            dot_graph = build_ast_graphviz(target_expr)
+                            st.graphviz_chart(dot_graph, use_container_width=True)
+                        except Exception as ex:
+                            st.warning(f"Không thể dựng đồ thị AST: {ex}")
+                    elif "MODE 10" in casio_mode:
+                        st.info("💡 Chuyển sang **MODE 4 (Đạo hàm AST)** hoặc **MODE 5 (Tích phân AST)** để xem cấu trúc cây phân tích biểu thức trực tiếp.")
+                
+                    st.markdown("##### 📡 Chuỗi Truyền Tải Nhanh (Base64 / Hex Compact)")
+                    import base64
+                    b64_str = base64.b64encode(bytes(active_ram_bytes)).decode("ascii")
+                    st.code(f"CASIO-MICRO-OS://{profile['arch']}/{len(active_ram_bytes)}B/{b64_str}", language="text")
+
+                    st.divider()
+                    st.markdown("##### 🔍 Bộ Giải Mã Ngược Khung RAM (Reverse Disassembler)")
+                    uri_input = st.text_input(
+                        "Dán chuỗi CASIO-MICRO-OS://... hoặc chuỗi Hex (24 hoặc 96 ký tự) để dịch ngược:",
+                        placeholder="Ví dụ: CASIO-MICRO-OS://nX-U8/48B/...",
+                        key="rev_uri_input"
+                    )
+                    if uri_input.strip():
+                        try:
+                            raw_str = uri_input.strip()
+                            if raw_str.startswith("CASIO-MICRO-OS://"):
+                                b64_part = raw_str.split("/")[-1]
+                                decoded_bytes = bytearray(base64.b64decode(b64_part))
+                            elif "MODE 10" in casio_mode:
+                                decoded_bytes = bytearray.fromhex(raw_str.replace(" ", ""))
                         
-                        if len(decoded_bytes) % 12 != 0 or len(decoded_bytes) == 0:
-                            st.error(f"❌ Độ dài không hợp lệ ({len(decoded_bytes)} bytes). Phải là bội số của 12 bytes.")
-                        elif "MODE 10" in casio_mode:
-                            rev_steps = decode_micro_frames(decoded_bytes)
-                            st.success(f"✅ Giải mã thành công {len(rev_steps)} khung ({len(decoded_bytes)} Bytes RAM):")
-                            st.dataframe(pd.DataFrame(rev_steps)[["step_num", "lcd_line", "description", "raw_frame"]], use_container_width=True, hide_index=True)
-                    except Exception as err:
-                        st.error(f"❌ Lỗi giải mã gói tin: {err}")
+                            if len(decoded_bytes) % 12 != 0 or len(decoded_bytes) == 0:
+                                st.error(f"❌ Độ dài không hợp lệ ({len(decoded_bytes)} bytes). Phải là bội số của 12 bytes.")
+                            elif "MODE 10" in casio_mode:
+                                rev_steps = decode_micro_frames(decoded_bytes)
+                                st.success(f"✅ Giải mã thành công {len(rev_steps)} khung ({len(decoded_bytes)} Bytes RAM):")
+                                st.dataframe(pd.DataFrame(rev_steps)[["step_num", "lcd_line", "description", "raw_frame"]], use_container_width=True, hide_index=True)
+                        except Exception as err:
+                            st.error(f"❌ Lỗi giải mã gói tin: {err}")
 
 
             st.divider()
