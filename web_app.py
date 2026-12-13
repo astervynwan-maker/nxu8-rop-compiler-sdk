@@ -74,6 +74,42 @@ def simulate_cpu_execution(payload: bytearray, arch: str) -> list[dict]:
         step += 1
     return trace
 
+
+def build_ast_graphviz(expr_str: str) -> str:
+    """Chuyển đổi biểu thức đa thức thành mã DOT (Graphviz) để vẽ cây AST trực quan."""
+    import ast, re
+    clean_expr = re.sub(r'(\d)(x)', r'\1*\2', expr_str.replace("^", "**").replace(" ", ""))
+    tree = ast.parse(clean_expr, mode='eval').body
+    lines = ['digraph AST {', '  node [shape=box, style="rounded,filled", fillcolor="#e0fbfc", color="#3d5a80", fontname="monospace"];', '  edge [color="#293241"];']
+    counter = [0]
+
+    def visit(node):
+        nid = f"n{counter[0]}"
+        counter[0] += 1
+        if isinstance(node, ast.BinOp):
+            op_map = {ast.Add: "+", ast.Sub: "-", ast.Mult: "×", ast.Pow: "^", ast.Div: "/"}
+            label = op_map.get(type(node.op), type(node.op).__name__)
+            lines.append(f'  {nid} [label="Op: {label}", fillcolor="#ffd166"];')
+            lid = visit(node.left)
+            rid = visit(node.right)
+            lines.append(f'  {nid} -> {lid};')
+            lines.append(f'  {nid} -> {rid};')
+        elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+            lines.append(f'  {nid} [label="Unary: -", fillcolor="#ef476f", fontcolor="white"];')
+            oid = visit(node.operand)
+            lines.append(f'  {nid} -> {oid};')
+        elif isinstance(node, ast.Name):
+            lines.append(f'  {nid} [label="Var: {node.id}", fillcolor="#06d6a0"];')
+        elif isinstance(node, ast.Constant):
+            lines.append(f'  {nid} [label="Const: {node.value}", fillcolor="#a8dadc"];')
+        else:
+            lines.append(f'  {nid} [label="{type(node).__name__}"];')
+        return nid
+
+    visit(tree)
+    lines.append('}')
+    return "\n".join(lines)
+
 def decode_micro_frames(ram_blob: bytearray) -> list[dict]:
     """Giải mã các khung 12-byte trong RAM thành từng bước hiển thị trên LCD Casio."""
     labels = {
@@ -313,7 +349,7 @@ with col_output:
             patcher = CasioFirmwarePatcher(mock_rom)
             patch_report = patcher.patch_firmware(hook_offset=profile["hook_addr"], feature_machine_code=bytes(payload))
 
-            tab1, tab2, tab3, tab4 = st.tabs(["📊 Toàn bộ kết quả", "🧬 Khung RAM 48B", "⚙️ Dấu vết CPU", "⌨️ Phím bấm ROP"])
+            tab1, tab2, tab3, tab4, tab5 = st.tabs(["📊 Toàn bộ kết quả", "🧬 Khung RAM 48B", "⚙️ Dấu vết CPU", "⌨️ Phím bấm ROP", "🌳 Cây AST & QR Payload"])
             with tab1:
                 m1, m2, m3, m4 = st.columns(4)
                 if "MODE 1" not in casio_mode:
@@ -349,6 +385,25 @@ with col_output:
                             st.success(f"🎉 Chính xác! Kết quả trên LCD: `{cur_step_obj['lcd_line']}`")
                         else:
                             st.error("❌ Chưa khớp, hãy kiểm tra lại phép biến đổi hoặc bấm Tiếp để xem gợi ý.")
+
+            active_ram_bytes = ram_blob[st.session_state.step_idx*12 : (st.session_state.step_idx+1)*12] if is_streaming_12b else ram_blob
+
+            with tab5:
+                st.markdown("##### 🌳 Trực Quan Hóa Cây Cú Pháp Trừu Tượng (AST)")
+                if "MODE 4" in casio_mode or "MODE 5" in casio_mode:
+                    target_expr = poly_str if "MODE 4" in casio_mode else int_poly
+                    try:
+                        dot_graph = build_ast_graphviz(target_expr)
+                        st.graphviz_chart(dot_graph, use_container_width=True)
+                    except Exception as ex:
+                        st.warning(f"Không thể dựng đồ thị AST: {ex}")
+                else:
+                    st.info("💡 Chuyển sang **MODE 4 (Đạo hàm AST)** hoặc **MODE 5 (Tích phân AST)** để xem cấu trúc cây phân tích biểu thức trực tiếp.")
+                
+                st.markdown("##### 📡 Chuỗi Truyền Tải Nhanh (Base64 / Hex Compact)")
+                import base64
+                b64_str = base64.b64encode(bytes(active_ram_bytes)).decode("ascii")
+                st.code(f"CASIO-MICRO-OS://{profile['arch']}/{len(active_ram_bytes)}B/{b64_str}", language="text")
 
             st.divider()
             active_ram_bytes = ram_blob[st.session_state.step_idx*12 : (st.session_state.step_idx+1)*12] if is_streaming_12b else ram_blob
