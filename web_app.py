@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import struct
 from apps.grouped_stats import ClassInterval, GroupedStatisticsEngine
+from apps.step_by_step_micro_engine import CasioStepMicroEngine
 from frontend.formula_compiler import MathFormulaCompiler
 from codegen.rop_backend import MultiTargetROPBackend, BadByteError
 from codegen.keystroke_serializer import CasioKeystrokeSerializer
@@ -46,7 +47,6 @@ VERIFIED_PROFILES = {
 }
 
 def simulate_cpu_execution(payload: bytearray, arch: str) -> list[dict]:
-    """Mô phỏng nhân vi điều khiển OKI nX-U8/U16 giải mã và thực thi từng bước chuỗi ROP."""
     trace = []
     step = 1
     for i in range(0, len(payload), 4):
@@ -73,8 +73,39 @@ def simulate_cpu_execution(payload: bytearray, arch: str) -> list[dict]:
         step += 1
     return trace
 
-st.title("🧮 Casio Firmware Extension & ROP Compiler Sandbox")
-st.markdown("Nền tảng mô phỏng tích hợp tính năng **Thống kê ghép nhóm** vào hệ điều hành Casio và kiểm chứng thực thi **ROP trên nhân CPU ảo**.")
+def decode_micro_frames(ram_blob: bytearray) -> list[dict]:
+    """Giải mã các khung 12-byte trong RAM thành từng bước hiển thị trên LCD Casio."""
+    labels = {
+        0x4331: ("C1 (Cận dưới nhóm chứa)", "Xác định nhóm chứa tứ phân vị"),
+        0x4346: ("CF (Tần số tích lũy trước)", "Cộng dồn tần số các nhóm đứng trước"),
+        0x4830: ("h0 (Độ rộng khoảng lớp)", "Tính hiệu cận trên trừ cận dưới"),
+        0x5245: ("RE (Kết quả nội suy)", "Áp dụng công thức nội suy tuyến tính")
+    }
+    steps = []
+    for idx in range(0, len(ram_blob), 12):
+        frame = ram_blob[idx:idx+12]
+        token_id = struct.unpack("<H", frame[0:2])[0]
+        encoded_float = frame[2:10]
+        ctrl_flag = struct.unpack("<H", frame[10:12])[0]
+        
+        raw_bytes = bytes((b ^ 0x55) if b != 0x55 else 0x00 for b in encoded_float)
+        val = struct.unpack("<d", raw_bytes)[0]
+        
+        lcd_label, desc = labels.get(token_id, ("UNKNOWN", ""))
+        steps.append({
+            "step_num": (idx // 12) + 1,
+            "lcd_line": f"{lcd_label.split(' ')[0]}: {val:g}",
+            "description": desc,
+            "raw_frame": frame.hex(" ").upper(),
+            "is_final": ctrl_flag == 0x04FF
+        })
+    return steps
+
+if "step_idx" not in st.session_state:
+    st.session_state.step_idx = 0
+
+st.title("🧮 Casio Firmware Extension & Step-by-Step Micro-Engine")
+st.markdown("Nền tảng mô phỏng tích hợp **Động cơ Giải từng bước Siêu nén (48 Bytes RAM)** vào hệ điều hành Casio fx-580VN X và fx-880BTG.")
 st.divider()
 
 selected_model = st.selectbox(
@@ -87,6 +118,7 @@ col_input, col_output = st.columns([1, 1.35], gap="large")
 with col_input:
     st.subheader("1. Nhập bảng phân bố tần số ghép nhóm")
     num_classes = st.number_input("Số lượng nhóm (khoảng lớp k):", min_value=2, max_value=12, value=4)
+    target_q = st.radio("Chọn đại lượng giải từng bước:", [1, 2, 3], format_func=lambda x: f"Tứ phân vị Q{x}" + (" (Trung vị Me)" if x == 2 else ""), horizontal=True)
     
     default_data = [
         (10.0, 20.0, 5),
@@ -109,35 +141,51 @@ with col_input:
             input_valid = False
         intervals.append(ClassInterval(a, b, int(n)))
 
+    if st.button("🚀 Nạp Dữ Liệu & Khởi Chạy Hệ Thống", type="primary", use_container_width=True, disabled=not input_valid):
+        st.session_state.step_idx = 0
+        st.session_state.run_active = True
+
 with col_output:
-    st.subheader("2. Mô phỏng Máy Tính & Kiểm Chứng Thực Thi")
+    st.subheader("2. Màn Hình LCD Tương Tác & Kiểm Chứng Firmware")
     
-    if st.button("🚀 Biên Dịch & Chạy Kiểm Chứng Trên Nhân Giả Lập", type="primary", use_container_width=True, disabled=not input_valid):
+    if st.session_state.get("run_active", True) and input_valid:
         try:
             stats = GroupedStatisticsEngine(intervals)
             profile = VERIFIED_PROFILES[selected_model]
+            
+            # Biên dịch gói tin giải từng bước siêu nén (48 Bytes)
+            micro_engine = CasioStepMicroEngine(stats)
+            ram_blob = micro_engine.compile_quartile_steps(q=target_q)
+            decoded_steps = decode_micro_frames(ram_blob)
+            
+            cur_step = decoded_steps[st.session_state.step_idx]
 
-            st.markdown(f"#### 📱 Màn hình hiển thị ({profile['short_name']} - Chế độ STAT Mở Rộng)")
-            lcd_screen = (
+            # Khu vực mô phỏng màn hình LCD tương tác phím [=]
+            st.markdown(f"#### 📱 Màn hình LCD ({profile['short_name']} - Chế độ Giải từng bước {len(ram_blob)}B RAM)")
+            lcd_display = (
                 f"┌──────────────────────────────────────────────────┐\n"
-                f"│  CASIO {profile['short_name']:<12} [THONG KE GHEP NHOM]     │\n"
+                f"│  CASIO {profile['short_name']:<12} [STEP {cur_step['step_num']}/4 - Q{target_q}]           │\n"
                 f"├──────────────────────────────────────────────────┤\n"
-                f"│  Co mau N  = {stats.n:<10}  Trung binh = {stats.mean():<10.4f} │\n"
-                f"│  Mot (Mo)  = {stats.mode():<10.4f}  Trung vi   = {stats.quartile(2):<10.4f} │\n"
-                f"│  Tu phan vi: Q1 = {stats.quartile(1):<8.4f} | Q3 = {stats.quartile(3):<8.4f}  │\n"
-                f"│  Phuong sai: s² = {stats.variance():<8.4f} | s  = {stats.std_dev():<8.4f}  │\n"
+                f"│  > {cur_step['lcd_line']:<45} │\n"
+                f"│    ({cur_step['description']:<42})  │\n"
+                f"├──────────────────────────────────────────────────┤\n"
+                f"│  {'[HOAN THANH]' if cur_step['is_final'] else 'Bam phim [=] de xem buoc tiep theo...':<47} │\n"
                 f"└──────────────────────────────────────────────────┘"
             )
-            st.code(lcd_screen, language="text")
+            st.code(lcd_display, language="text")
 
-            chart_df = pd.DataFrame({
-                "Khoảng lớp": [f"[{iv.lower:g}; {iv.upper:g})" for iv in intervals],
-                "Tần số (n_i)": [iv.freq for iv in intervals]
-            }).set_index("Khoảng lớp")
-            st.bar_chart(chart_df, height=170)
+            btn_c1, btn_c2, btn_c3 = st.columns([1, 1, 1.5])
+            if btn_c1.button("⬅️ Bước trước", use_container_width=True, disabled=st.session_state.step_idx == 0):
+                st.session_state.step_idx -= 1
+                st.rerun()
+            if btn_c2.button("Phím [=] Tiếp ➡️", type="primary", use_container_width=True, disabled=st.session_state.step_idx == len(decoded_steps) - 1):
+                st.session_state.step_idx += 1
+                st.rerun()
+            btn_c3.info(f"RAM tiêu thụ: **{len(ram_blob)} Bytes**")
 
+            # Biên dịch ROP & Kiểm tra vá Firmware
             frontend = MathFormulaCompiler()
-            ir_prog = frontend.compile_expression("Q1", "L + ((target - cf_prev) / freq) * width")
+            ir_prog = frontend.compile_expression(f"Q{target_q}", "L + ((target - cf_prev) / freq) * width")
             backend = MultiTargetROPBackend(profile["arch"], profile["map"])
             payload = compile_ir_to_rop(ir_prog, backend)
 
@@ -145,24 +193,26 @@ with col_output:
             patcher = CasioFirmwarePatcher(mock_rom)
             patch_report = patcher.patch_firmware(hook_offset=profile["hook_addr"], feature_machine_code=bytes(payload))
 
-            st.success(f"✅ Kiểm chứng thành công trên {profile['short_name']}: 0 lỗi treo máy | Auto-Checksum: {patch_report['new_checksum']}")
-
-            tab1, tab2, tab3 = st.tabs(["⚙️ Dấu vết CPU (Emu Trace)", "⌨️ Phím bấm ROP", "🛡️ Báo cáo Firmware"])
+            tab1, tab2, tab3, tab4 = st.tabs(["📊 Toàn bộ kết quả", "🧬 Khung RAM 48B", "⚙️ Dấu vết CPU", "⌨️ Phím bấm ROP"])
             with tab1:
+                m1, m2, m3, m4 = st.columns(4)
+                m1.metric("Cỡ mẫu (N)", stats.n)
+                m2.metric("Trung bình (x̄)", f"{stats.mean():.4f}")
+                m3.metric("Trung vị (Me)", f"{stats.quartile(2):.4f}")
+                m4.metric("Mốt (Mo)", f"{stats.mode():.4f}")
+                chart_df = pd.DataFrame({
+                    "Khoảng lớp": [f"[{iv.lower:g}; {iv.upper:g})" for iv in intervals],
+                    "Tần số (n_i)": [iv.freq for iv in intervals]
+                }).set_index("Khoảng lớp")
+                st.bar_chart(chart_df, height=150)
+            with tab2:
+                st.dataframe(pd.DataFrame(decoded_steps)[["step_num", "lcd_line", "description", "raw_frame"]], use_container_width=True, hide_index=True)
+            with tab3:
                 cpu_trace = simulate_cpu_execution(payload, profile["arch"])
                 st.dataframe(pd.DataFrame(cpu_trace), use_container_width=True, hide_index=True)
-            with tab2:
+            with tab4:
                 guide_text = CasioKeystrokeSerializer.format_guide(payload)
-                st.text_area("Chuỗi phím bấm thực thi (Chỉ xem trực tuyến):", value=guide_text, height=150)
-            with tab3:
-                st.json({
-                    "target_hardware": selected_model,
-                    "rop_payload_size": f"{len(payload)} bytes (0x00 Null-byte Free)",
-                    "code_cave_offset": patch_report["cave_address"],
-                    "recalculated_rom_checksum": patch_report["new_checksum"],
-                    "protection_mechanism": "Trampoline Context Preservation + Checksum Self-Healing",
-                    "binary_export": "Disabled (Web-only Sandbox Mode)"
-                })
+                st.text_area("Chuỗi phím bấm thực thi (Chỉ xem trực tuyến):", value=guide_text, height=140)
 
         except BadByteError as e:
             st.error(f"❌ Hệ thống bảo vệ đã chặn chuỗi lỗi: {e}")
@@ -170,4 +220,4 @@ with col_output:
             st.error(f"⚠️ Lỗi xử lý dữ liệu: {e}")
 
 st.divider()
-st.caption("© 2026 | Môi trường mô phỏng khép kín (Web-only Sandbox) - Đã hoàn thiện kiểm chứng nX-U8 & nX-U16.")
+st.caption("© 2026 | Môi trường mô phỏng khép kín (Web-only Sandbox) - Đã tích hợp Động cơ Giải từng bước Siêu nén 48 Bytes.")
