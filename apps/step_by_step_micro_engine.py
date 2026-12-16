@@ -115,7 +115,7 @@ class CasioStepMicroEngine:
         """Đóng gói đúng chuẩn 12-byte: [2B Token] + [8B XOR-0x55 Float] + [2B Ctrl Flag]"""
         raw_float = struct.pack("<d", float(value))
         encoded_float = bytes((b ^ 0x55) if b != 0x00 else 0x55 for b in raw_float)
-        ctrl_flag = 0x04FF if is_final else 0x0001
+        ctrl_flag = 0x04FF if is_final else 0x0101
         return bytearray(struct.pack("<H", token_id) + encoded_float + struct.pack("<H", ctrl_flag))
 
     def compile_quadratic_equation(self, a: float, b: float, c: float) -> bytearray:
